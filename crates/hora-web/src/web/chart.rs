@@ -515,10 +515,18 @@ pub(crate) async fn chart_page(
                         if let Ok(spans) =
                             hora_swe::lagna_spans(request.clone(), bounds.to_vec()).await
                         {
-                            // An offset-pick is always one of the zone's offsets, so its chart is still the zone's.
+                            // A pick in a skipped hour is no offset the zone had then, so its bar keeps the stated clock.
+                            let zones_then = |tz: &TimeZone| {
+                                let ut = (sky.jd * 86400.0).round() as i64 - UNIX_EPOCH;
+                                jiff::Timestamp::from_second(ut).is_ok_and(|ut| {
+                                    request.utc_offset
+                                        == UtcOffset::Stated(tz.to_offset(ut).seconds())
+                                })
+                            };
                             let tz = zone
                                 .filter(|_| field(&form, "utc") == "zone" || offset_picked)
-                                .map(|(_, tz)| tz);
+                                .map(|(_, tz)| tz)
+                                .filter(|tz| zones_then(tz));
                             let bar = |span: Option<&Option<hora_swe::Span>>| {
                                 lagna_span(&uri, request.calendar, tz, (*span?)?)
                             };

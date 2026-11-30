@@ -1245,3 +1245,20 @@ async fn with_a_picked_place_the_arrows_take_its_zones_offset_at_each_boundary()
         "/en/chart?pick=3054643&date=2023-10-29&time=01:01:08"
     );
 }
+
+#[tokio::test]
+async fn an_offset_picked_in_a_skipped_hour_shows_the_bar_in_that_offsets_clock() {
+    // Budapest's clocks skipped 02:00–03:00 that night; picking +01:00 casts 02:30 at 01:30 UT.
+    for offset in ["%2B01:00", "%2B02:00"] {
+        let uri =
+            format!("/en/chart?pick=3054643&date=2023-03-26&time=02%3A30&offset-pick={offset}");
+        let bars = bars(&body(&uri).await);
+        assert_eq!(bars.len(), 2, "{offset}");
+        for [first, last, ..] in bars {
+            assert!(
+                first.as_str() <= "02:30:00" && "02:30:00" <= last.as_str(),
+                "{offset}: {first} – {last}"
+            );
+        }
+    }
+}
