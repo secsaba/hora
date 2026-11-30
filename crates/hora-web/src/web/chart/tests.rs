@@ -1230,6 +1230,18 @@ async fn with_a_picked_place_the_arrows_take_its_zones_offset_at_each_boundary()
         next,
         "/en/chart?pick=3054643&date=2023-10-29&time=02:43:51&offset-pick=%2B01:00"
     );
-    let [first, ..] = bars(&body(&next).await).swap_remove(0);
+    let [first, _, previous, _] = bars(&body(&next).await).swap_remove(0);
     assert_eq!(first, "02:43:51");
+    // Back to the first span, still in the repeated hour: the zone's clock times, as at the start.
+    assert_eq!(
+        previous,
+        "/en/chart?pick=3054643&date=2023-10-29&time=02:43:50&offset-pick=%2B01:00"
+    );
+    let [first, last, previous, _] = bars(&body(&previous).await).swap_remove(0);
+    assert_eq!([&first[..], &last[..]], ["01:01:09", "02:43:50"]);
+    // Out of it, the offset-pick goes and the chart takes the zone's offset again.
+    assert_eq!(
+        previous,
+        "/en/chart?pick=3054643&date=2023-10-29&time=01:01:08"
+    );
 }

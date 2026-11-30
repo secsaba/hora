@@ -73,10 +73,11 @@ pub(crate) fn lagna_span(
         // Mid-second, clear of the day's edge.
         let [year, month, day] = hora_swe::civil_date((local as f64 + 0.5) / 86400.0, calendar);
         let (date, time) = (format!("{year:04}-{month:02}-{day:02}"), time(local));
-        let mut fields = vec![("date", &date[..]), ("time", &time[..])];
         // In a repeated hour the zone would refuse the time; offset-pick states the offset even over a picked place.
+        // Anywhere else in a zone it goes, so the chart takes the zone's offset again.
         let offset = fold.map(offset_param);
-        fields.extend(offset.as_deref().map(|o| ("offset-pick", o)));
+        let mut fields = vec![("date", Some(&date[..])), ("time", Some(&time[..]))];
+        fields.extend(zone.map(|_| ("offset-pick", offset.as_deref())));
         Some(fields_href(uri, &fields, ""))
     };
     Some(LagnaSpan {
@@ -447,6 +448,7 @@ pub(crate) async fn chart_page(
             }
         }
     }
+    let offset_picked = form.contains_key("offset-pick");
     if let Some(offset) = form.remove("offset-pick") {
         form.insert("utc".to_owned(), "stated".to_owned());
         form.insert("offset".to_owned(), offset);
@@ -513,8 +515,9 @@ pub(crate) async fn chart_page(
                         if let Ok(spans) =
                             hora_swe::lagna_spans(request.clone(), bounds.to_vec()).await
                         {
+                            // An offset-pick is always one of the zone's offsets, so its chart is still the zone's.
                             let tz = zone
-                                .filter(|_| field(&form, "utc") == "zone")
+                                .filter(|_| field(&form, "utc") == "zone" || offset_picked)
                                 .map(|(_, tz)| tz);
                             let bar = |span: Option<&Option<hora_swe::Span>>| {
                                 lagna_span(&uri, request.calendar, tz, (*span?)?)

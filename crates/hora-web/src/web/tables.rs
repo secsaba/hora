@@ -725,11 +725,12 @@ pub(crate) fn varga_name(lang: Lang, varga: Varga) -> String {
 
 /// The page at `uri` with the field `name` set to `value`, at `#fragment`: its query with `name` replaced, as sent.
 pub(crate) fn query_href(uri: &Uri, name: &str, value: &str, fragment: &str) -> String {
-    fields_href(uri, &[(name, value)], fragment)
+    fields_href(uri, &[(name, Some(value))], fragment)
 }
 
-/// The page at `uri` with each `(name, value)` field set, at `#fragment`: its query with those names replaced, as sent.
-pub(crate) fn fields_href(uri: &Uri, fields: &[(&str, &str)], fragment: &str) -> String {
+/// The page at `uri` with each `(name, value)` field set, or dropped where `value` is `None`, at `#fragment`: its query
+/// with those names replaced, as sent.
+pub(crate) fn fields_href(uri: &Uri, fields: &[(&str, Option<&str>)], fragment: &str) -> String {
     let replaced = |pair: &str| {
         let name = pair.split('=').next();
         fields.iter().any(|&(field, _)| name == Some(field))
@@ -743,7 +744,7 @@ pub(crate) fn fields_href(uri: &Uri, fields: &[(&str, &str)], fragment: &str) ->
         .collect();
     let set = fields
         .iter()
-        .map(|(name, value)| format!("{name}={value}"))
+        .filter_map(|(name, value)| Some(format!("{name}={}", (*value)?)))
         .collect::<Vec<_>>()
         .join("&");
     let fragment = if fragment.is_empty() {
