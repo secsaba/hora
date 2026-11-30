@@ -224,14 +224,21 @@ pub async fn calculate(request: Request) -> Result<Sky, Error> {
     calculate_on(pool, request).await
 }
 
-/// The birth's lagna span for each pair of D-1 longitudes (degrees) bounding it, on the process-wide pool:
-/// from when the lagna last reached the first before the birth until it next reaches the second.
-/// `None` where it is not found: beyond `POLAR`, 66°, where the lagna can jump, or near the files' ends.
-pub async fn lagna_spans(
+/// The sky and its lagna spans, as `calculate_with_lagna_spans` gives them.
+pub type SkyWithLagnaSpans = (Sky, Vec<Option<Span>>);
+
+/// `calculate`, with the birth's lagna span for each pair of D-1 longitudes (degrees) `bounds` makes of the sky's
+/// lagna, in the same job: from when the lagna last reached the first before the birth until it next reaches the
+/// second. `None` where it is not found: beyond `POLAR`, 66°, where the lagna can jump, or near the files' ends;
+/// none at all where the search failed (logged), as the sky stands without them.
+pub async fn calculate_with_lagna_spans(
     request: Request,
-    bounds: Vec<[f64; 2]>,
-) -> Result<Vec<Option<Span>>, Error> {
-    submit(pool, request, |reply| Work::LagnaSpans(bounds, reply)).await
+    bounds: impl FnOnce(f64) -> Vec<[f64; 2]> + Send + 'static,
+) -> Result<SkyWithLagnaSpans, Error> {
+    submit(pool, request, |reply| {
+        Work::SkyWithLagnaSpans(Box::new(bounds), reply)
+    })
+    .await
 }
 
 /// Every rule `request` breaks, as `calculate` would name them, without queueing it.
@@ -327,9 +334,9 @@ struct Job {
 /// What a job calculates for its request, and where the answer goes.
 enum Work {
     Sky(oneshot::Sender<Result<Sky, Error>>),
-    LagnaSpans(
-        Vec<[f64; 2]>,
-        oneshot::Sender<Result<Vec<Option<Span>>, Error>>,
+    SkyWithLagnaSpans(
+        Box<dyn FnOnce(f64) -> Vec<[f64; 2]> + Send>,
+        oneshot::Sender<Result<SkyWithLagnaSpans, Error>>,
     ),
 }
 
@@ -339,7 +346,7 @@ impl Job {
     fn skip(&self, closing: bool) -> bool {
         let gone = match &self.work {
             Work::Sky(reply) => reply.is_closed(),
-            Work::LagnaSpans(_, reply) => reply.is_closed(),
+            Work::SkyWithLagnaSpans(_, reply) => reply.is_closed(),
         };
         closing || Instant::now() > self.deadline || gone || self.taken.swap(true, Ordering::SeqCst)
     }
@@ -356,13 +363,17 @@ impl Job {
                 };
                 let _ = reply.send(sky);
             }
-            Work::LagnaSpans(bounds, reply) => {
-                let spans = if skip {
+            Work::SkyWithLagnaSpans(bounds, reply) => {
+                let answer = if skip {
                     Err(Error::Overloaded)
                 } else {
-                    swe.lagna_spans(&self.request, self.jd, &bounds)
+                    swe.sky(&self.request, self.jd).map(|sky| {
+                        let bounds = bounds(sky.lagna);
+                        let spans = swe.lagna_spans(&self.request, self.jd, &bounds);
+                        (sky, spans.unwrap_or_default())
+                    })
                 };
-                let _ = reply.send(spans);
+                let _ = reply.send(answer);
             }
         }
     }
@@ -696,7 +707,7 @@ impl Swe {
         Ok(Position { longitude, speed })
     }
 
-    /// `lagna_spans` for a birth at `jd` (UT, from `checked_jd`).
+    /// `calculate_with_lagna_spans`' spans for a birth at `jd` (UT, from `checked_jd`).
     fn lagna_spans(
         &self,
         r: &Request,
@@ -2171,7 +2182,7 @@ mod tests {
     fn the_lagna_is_in_another_rasi_or_part_one_second_outside_its_span() {
         single_threaded(|swe| {
             let [chart_1, ..] = book_births(Ayanamsa::Lahiri, NodeType::Mean);
-            // SAFETY: a plain value in, as `lagna_spans` sets it.
+            // SAFETY: a plain value in, as `Swe::lagna_spans` sets it.
             unsafe { ffi::swe_set_sid_mode(chart_1.ayanamsa as i32, 0.0, 0.0) };
             let second = 1.0 / 86400.0;
             // Up to just short of `POLAR`, where the lagna's speed swings most and a search can land a day off.
@@ -2213,7 +2224,7 @@ mod tests {
                     [2000, 4, 9, 21, second / 60, second % 60],
                 );
                 let jd = checked_jd(&r).unwrap();
-                // SAFETY: a plain value in, as `lagna_spans` sets it.
+                // SAFETY: a plain value in, as `Swe::lagna_spans` sets it.
                 unsafe { ffi::swe_set_sid_mode(r.ayanamsa as i32, 0.0, 0.0) };
                 let at = |jd| swe.lagna(&r, jd).unwrap().longitude;
                 let (after, before) = (at(jd + hair), at(jd - hair));
@@ -2238,12 +2249,15 @@ mod tests {
             utc_offset: UtcOffset::Stated(-4 * 3600),
             ..chart_1
         };
-        let lagna = calculate(request.clone()).await.unwrap().lagna;
-        let from = (lagna / 30.0).floor() * 30.0;
-        let [span] = lagna_spans(request, vec![[from, from + 30.0]])
+        let rasi = |lagna: f64| {
+            let from = (lagna / 30.0).floor() * 30.0;
+            vec![[from, from + 30.0]]
+        };
+        let (sky, spans) = calculate_with_lagna_spans(request.clone(), rasi)
             .await
-            .unwrap()[..]
-        else {
+            .unwrap();
+        assert_eq!(sky, calculate(request).await.unwrap());
+        let [span] = spans[..] else {
             panic!("one span");
         };
         let span = span.unwrap();
@@ -2252,7 +2266,7 @@ mod tests {
             [span.clock_start, span.clock_end],
             [span.start + offset, span.end + offset]
         );
-        let polar = lagna_spans(tromso(3, 20, 12, 0), vec![[0.0, 30.0]])
+        let (_, polar) = calculate_with_lagna_spans(tromso(3, 20, 12, 0), rasi)
             .await
             .unwrap();
         assert_eq!(polar, [None]);

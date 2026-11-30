@@ -502,37 +502,35 @@ pub(crate) async fn chart_page(
             StatusCode::BAD_REQUEST
         }
         Ok((request, shown)) => {
-            match hora_swe::calculate(request.clone()).await {
-                Ok(sky) => match ChartView::new(lang, &uri, &request, &sky, shown) {
+            let varga = shown.varga;
+            let bounds = move |lagna| {
+                [Varga::RasiChart, varga]
+                    .map(|varga| hora_chart::lagna_span_bounds(varga, lagna))
+                    .to_vec()
+            };
+            match hora_swe::calculate_with_lagna_spans(request.clone(), bounds).await {
+                Ok((sky, spans)) => match ChartView::new(lang, &uri, &request, &sky, shown) {
                     Err(id) => {
                         page.errors.insert("reference", id);
                         StatusCode::BAD_REQUEST
                     }
                     Ok(mut view) => {
-                        let bounds = [Varga::RasiChart, shown.varga]
-                            .map(|varga| hora_chart::lagna_span_bounds(varga, sky.lagna));
-                        // The chart stands without its bars: a failed or overloaded search (logged there) only leaves them out.
-                        if let Ok(spans) =
-                            hora_swe::lagna_spans(request.clone(), bounds.to_vec()).await
-                        {
-                            // A pick in a skipped hour is no offset the zone had then, so its bar keeps the stated clock.
-                            let zones_then = |tz: &TimeZone| {
-                                let ut = (sky.jd * 86400.0).round() as i64 - UNIX_EPOCH;
-                                jiff::Timestamp::from_second(ut).is_ok_and(|ut| {
-                                    request.utc_offset
-                                        == UtcOffset::Stated(tz.to_offset(ut).seconds())
-                                })
-                            };
-                            let tz = zone
-                                .filter(|_| field(&form, "utc") == "zone" || offset_picked)
-                                .map(|(_, tz)| tz)
-                                .filter(|tz| zones_then(tz));
-                            let bar = |span: Option<&Option<hora_swe::Span>>| {
-                                lagna_span(&uri, request.calendar, tz, (*span?)?)
-                            };
-                            view.rasi.lagna_span = bar(spans.first());
-                            view.varga.lagna_span = bar(spans.get(1));
-                        }
+                        // A pick in a skipped hour is no offset the zone had then, so its bar keeps the stated clock.
+                        let zones_then = |tz: &TimeZone| {
+                            let ut = (sky.jd * 86400.0).round() as i64 - UNIX_EPOCH;
+                            jiff::Timestamp::from_second(ut).is_ok_and(|ut| {
+                                request.utc_offset == UtcOffset::Stated(tz.to_offset(ut).seconds())
+                            })
+                        };
+                        let tz = zone
+                            .filter(|_| field(&form, "utc") == "zone" || offset_picked)
+                            .map(|(_, tz)| tz)
+                            .filter(|tz| zones_then(tz));
+                        let bar = |span: Option<&Option<hora_swe::Span>>| {
+                            lagna_span(&uri, request.calendar, tz, (*span?)?)
+                        };
+                        view.rasi.lagna_span = bar(spans.first());
+                        view.varga.lagna_span = bar(spans.get(1));
                         page.chart = Some(view);
                         if let (Some(place), Some((zone, _)), "zone", UtcOffset::Stated(seconds)) =
                             (place, zone, field(&form, "utc"), request.utc_offset)
