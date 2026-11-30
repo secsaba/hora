@@ -8,20 +8,102 @@ pub(crate) fn moment(lang: Lang, site: &Site, uri: &Uri) -> Option<Response> {
     }
     let place = site.places.get(site.default_place?)?;
     let now = (site.now)().to_zoned(site.places.zone(place).1.clone());
-    // offset_text's minus is U+2212, not allowed in a header; a bare + in a query is a space.
-    let offset = offset_text(now.offset().seconds())
-        .replace('+', "%2B")
-        .replace('−', "-");
     let location = format!(
-        "/{}/chart?date={}&time={:02}:{:02}&pick={}&offset-pick={offset}",
+        "/{}/chart?date={}&time={:02}:{:02}&pick={}&offset-pick={}",
         lang.code(),
         now.date(),
         now.hour(),
         now.minute(),
         place.id,
+        offset_param(now.offset().seconds()),
     );
     Some(Redirect::to(&location).into_response())
 }
+
+/// An offset as a query value: offset_text's minus is U+2212, not allowed in a header; a bare + in a query is a space.
+fn offset_param(seconds: i32) -> String {
+    offset_text(seconds).replace('+', "%2B").replace('−', "-")
+}
+
+/// The bar under a chakra: its lagna span's first and last whole seconds of clock time, and links to the chart at the
+/// neighbouring spans' nearest seconds.
+pub(crate) struct LagnaSpan {
+    pub(crate) first: String,
+    pub(crate) last: String,
+    pub(crate) previous: String,
+    pub(crate) next: String,
+}
+
+/// The bar for `span` of the chart reached at `uri`; with `zone`, the chart's offset came from it, so each moment's
+/// clock time takes the zone's offset at that moment. `None` past the zone's range, which hora's dates never reach.
+pub(crate) fn lagna_span(
+    uri: &Uri,
+    calendar: Calendar,
+    zone: Option<&TimeZone>,
+    span: hora_swe::Span,
+) -> Option<LagnaSpan> {
+    // Rounded in UT for a zone, whose offsets are whole seconds, so a rounded moment never falls in its gap.
+    let [start, end] = match zone {
+        Some(_) => [span.start, span.end],
+        None => [span.clock_start, span.clock_end],
+    }
+    .map(|jd| jd * 86400.0);
+    // The search is good to well under this, so an arrow never lands on the boundary's own second, still unmoved.
+    const MARGIN: f64 = 0.001;
+    let ceil = |seconds: f64| seconds.ceil() as i64;
+    // Each moment's clock time in whole seconds since JD 0, and the offset a link must state when it is ambiguous.
+    let local = |seconds: i64| -> Option<(i64, Option<i32>)> {
+        let Some(tz) = zone else {
+            return Some((seconds, None));
+        };
+        let zoned = jiff::Timestamp::from_second(seconds - UNIX_EPOCH)
+            .ok()?
+            .to_zoned(tz.clone());
+        let offset = zoned.offset().seconds();
+        let fold = matches!(
+            tz.to_ambiguous_timestamp(zoned.datetime()).offset(),
+            AmbiguousOffset::Fold { .. }
+        );
+        Some((seconds + i64::from(offset), fold.then_some(offset)))
+    };
+    let time = |seconds: i64| {
+        // A Julian day starts at noon.
+        let s = (seconds + 43200).rem_euclid(86400);
+        format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    };
+    let href = |seconds: i64| -> Option<String> {
+        let (local, fold) = local(seconds)?;
+        // Mid-second, clear of the day's edge.
+        let [year, month, day] = hora_swe::civil_date((local as f64 + 0.5) / 86400.0, calendar);
+        let kept: String = uri
+            .query()
+            .unwrap_or("")
+            .split('&')
+            .filter(|pair| {
+                !pair.is_empty() && !matches!(pair.split('=').next(), Some("date" | "time"))
+            })
+            .map(|pair| format!("{pair}&"))
+            .collect();
+        // In a repeated hour the zone would refuse the time; offset-pick states the offset even over a picked place.
+        let offset = fold.map_or(String::new(), |o| {
+            format!("&offset-pick={}", offset_param(o))
+        });
+        Some(format!(
+            "{}?{kept}date={year:04}-{month:02}-{day:02}&time={}{offset}",
+            uri.path(),
+            time(local)
+        ))
+    };
+    Some(LagnaSpan {
+        first: time(local(ceil(start))?.0),
+        last: time(local(ceil(end) - 1)?.0),
+        previous: href(ceil(start - MARGIN) - 1)?,
+        next: href(ceil(end + MARGIN))?,
+    })
+}
+
+/// 1970-01-01 0h UT in seconds since JD 0.
+const UNIX_EPOCH: i64 = 2_440_587 * 86400 + 43200;
 
 /// What the chart page shows of a calculated chart.
 pub(crate) struct ChartView {
@@ -105,6 +187,8 @@ pub(crate) struct ChakraView {
     pub(crate) marakas: Vec<(&'static str, Vec<String>)>,
     /// It drawn in the chosen style.
     pub(crate) drawing: chakra::Drawing,
+    /// Its lagna span's bar, where the span is found.
+    pub(crate) lagna_span: Option<LagnaSpan>,
 }
 
 impl ChakraView {
@@ -130,6 +214,7 @@ impl ChakraView {
             },
             marakas: maraka_rows(lang, d, chart),
             drawing: chakra::drawing(lang, style, chart, reference, varga),
+            lagna_span: None,
         }
     }
 }
@@ -436,7 +521,22 @@ pub(crate) async fn chart_page(
                         page.errors.insert("reference", id);
                         StatusCode::BAD_REQUEST
                     }
-                    Ok(view) => {
+                    Ok(mut view) => {
+                        let bounds = [Varga::RasiChart, shown.varga]
+                            .map(|varga| hora_chart::lagna_span(varga, sky.lagna));
+                        // The chart stands without its bars: a failed or overloaded search (logged there) only leaves them out.
+                        if let Ok(spans) =
+                            hora_swe::lagna_spans(request.clone(), bounds.to_vec()).await
+                        {
+                            let tz = zone
+                                .filter(|_| field(&form, "utc") == "zone")
+                                .map(|(_, tz)| tz);
+                            let bar = |span: Option<&Option<hora_swe::Span>>| {
+                                lagna_span(&uri, request.calendar, tz, (*span?)?)
+                            };
+                            view.rasi.lagna_span = bar(spans.first());
+                            view.varga.lagna_span = bar(spans.get(1));
+                        }
                         page.chart = Some(view);
                         if let (Some(place), Some((zone, _)), "zone", UtcOffset::Stated(seconds)) =
                             (place, zone, field(&form, "utc"), request.utc_offset)

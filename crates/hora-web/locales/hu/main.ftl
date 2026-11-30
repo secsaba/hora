@@ -811,6 +811,9 @@ varga-full = { $name } (D-{ $parts })
 # The link row's name: one link per varga chakra.
 varga-chakras = Varga chakrák
 varga-legend = A La a lagna. Az R retrográd grahát jelöl. A varga chakra csak a rasikat mutatja, fokok nélkül.
+# The arrows under each chakra to the chart at the lagna's neighbouring spans.
+lagna-span-previous = A lagna előző rasija
+lagna-span-next = A lagna következő rasija
 vargas = Vargák
 varga = Varga
 amsabala = Amsabala

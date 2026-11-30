@@ -363,7 +363,8 @@ async fn the_chart_pages_example_is_horas_chart() {
         assert!(page.contains(text), "{text}: {page}");
     }
     // The page walks the bhavas from the top diamond: Scorpio's 8, then on round to Libra's 7.
-    let numbers: Vec<_> = drawn(&page)
+    let drawn = drawn(&page);
+    let numbers: Vec<_> = drawn
         .split(r#"class="mark" aria-hidden="true">"#)
         .skip(1)
         .map(|rest| &rest[..rest.find('<').unwrap()])
@@ -499,7 +500,8 @@ async fn the_varga_chakra_is_navamsa_by_default_and_the_link_row_picks_another()
         let title = format!(r#"<a href="/en/kb/vargas#d-{n}">{heading}</a></h2>"#);
         assert!(section.contains(&title), "{section}");
         // Nineteen links, D-2 to D-60, each the chart with its varga; only the shown one is current.
-        assert_eq!(section.matches("&#38;varga=d").count(), 19, "{section}");
+        let links = &section[..section.find("</nav>").unwrap()];
+        assert_eq!(links.matches("&#38;varga=d").count(), 19, "{section}");
         // The chakras head the page, so a link to one lands at the top, not past the header.
         assert!(!section.contains("#varga"), "{section}");
         let current = format!(
@@ -1063,4 +1065,171 @@ async fn the_om_is_drawn_in_the_middle_of_south_and_east_indian_chakras_only() {
             "{style}"
         );
     }
+}
+
+/// A span from and to clock times on 2000-04-09 (hours past 24 are the next day), UT 4 h behind.
+fn span_at(start: f64, end: f64) -> hora_swe::Span {
+    let jd = |hours: f64| {
+        hora_swe::julian_day(2000, 4, 9, 0.0, Calendar::Gregorian).unwrap() + hours / 24.0
+    };
+    let [clock_start, clock_end] = [jd(start), jd(end)];
+    hora_swe::Span {
+        start: clock_start + 4.0 / 24.0,
+        end: clock_end + 4.0 / 24.0,
+        clock_start,
+        clock_end,
+    }
+}
+
+fn hours(h: f64, m: f64, s: f64) -> f64 {
+    h + m / 60.0 + s / 3600.0
+}
+
+#[test]
+fn the_lagna_span_shows_whole_seconds_and_its_arrows_land_past_each_boundary() {
+    let uri: Uri = format!("/en/chart?{CHART_1}&varga=d2").parse().unwrap();
+    // A change at 02:12:24.32 links to 02:12:25, the next day; one at 21:49:47.5 to 21:49:47.
+    let bar = lagna_span(
+        &uri,
+        Calendar::Gregorian,
+        None,
+        span_at(hours(21.0, 49.0, 47.5), hours(26.0, 12.0, 24.32)),
+    )
+    .unwrap();
+    assert_eq!([&bar.first[..], &bar.last[..]], ["21:49:48", "02:12:24"]);
+    let rest = CHART_1.replace("date=2000-04-09&time=17%3A55&", "");
+    assert_eq!(
+        bar.previous,
+        format!("/en/chart?{rest}&varga=d2&date=2000-04-09&time=21:49:47")
+    );
+    assert_eq!(
+        bar.next,
+        format!("/en/chart?{rest}&varga=d2&date=2000-04-10&time=02:12:25")
+    );
+    // A change on a whole second: that second is the next span's, the one before it the previous span's.
+    let bar = lagna_span(
+        &uri,
+        Calendar::Gregorian,
+        None,
+        span_at(hours(21.0, 49.0, 48.0), hours(23.0, 0.0, 0.0)),
+    )
+    .unwrap();
+    assert_eq!([&bar.first[..], &bar.last[..]], ["21:49:48", "22:59:59"]);
+    assert!(bar.previous.ends_with("time=21:49:47"), "{}", bar.previous);
+    assert!(
+        bar.next.ends_with("date=2000-04-09&time=23:00:01"),
+        "{}",
+        bar.next
+    );
+}
+
+#[test]
+fn an_arrow_into_a_repeated_hour_states_the_zones_offset_there() {
+    let tz = TimeZone::get("Europe/Budapest").unwrap();
+    let uri: Uri = "/en/chart?date=2023-10-28&time=23%3A00&pick=3054643"
+        .parse()
+        .unwrap();
+    // UT 2023-10-29 00:30 is 02:30 CEST, before the clocks go back to 02:00 CET at 01:00 UT.
+    let ut = |h: f64| hora_swe::julian_day(2023, 10, 29, h, Calendar::Gregorian).unwrap();
+    let span = hora_swe::Span {
+        start: ut(0.0) - 2.0 / 24.0,
+        end: ut(hours(0.0, 30.0, 0.5)),
+        ..Default::default()
+    };
+    let bar = lagna_span(&uri, Calendar::Gregorian, Some(&tz), span).unwrap();
+    assert_eq!([&bar.first[..], &bar.last[..]], ["00:00:00", "02:30:00"]);
+    assert_eq!(
+        bar.next,
+        "/en/chart?pick=3054643&date=2023-10-29&time=02:30:01&offset-pick=%2B02:00"
+    );
+    assert_eq!(
+        bar.previous,
+        "/en/chart?pick=3054643&date=2023-10-28&time=23:59:59"
+    );
+}
+
+/// The lagna span bars on the page at `uri`: (first, last, previous href, next href) each.
+fn bars(page: &str) -> Vec<[String; 4]> {
+    page.split(r#"<p class="lagna-span">"#)
+        .skip(1)
+        .map(|bar| {
+            let bar = &bar[..bar.find("</p>").unwrap()];
+            let between = |from: &str, to: &str| -> Vec<String> {
+                bar.split(from)
+                    .skip(1)
+                    .map(|s| s[..s.find(to).unwrap()].replace("&#38;", "&"))
+                    .collect()
+            };
+            let [first, last] = between("<time>", "</time>").try_into().unwrap();
+            let [previous, next] = between(r#"href=""#, r#"""#).try_into().unwrap();
+            [first, last, previous, next]
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn each_chakras_arrows_lead_to_a_chart_whose_lagna_has_moved_on() {
+    for (lang, labels) in [
+        (Lang::En, ["Previous lagna rasi", "Next lagna rasi"]),
+        (
+            Lang::Hu,
+            ["A lagna előző rasija", "A lagna következő rasija"],
+        ),
+    ] {
+        let page = body(&format!("/{}/chart?{CHART_1}&varga=d2", lang.code())).await;
+        for label in labels {
+            assert_eq!(
+                page.matches(&format!(r#"aria-label="{label}""#)).count(),
+                2,
+                "{label}"
+            );
+        }
+    }
+    let page = body(&format!("/en/chart?{CHART_1}&varga=d2")).await;
+    let [rasi, hora] = bars(&page).try_into().unwrap();
+    // The D-2 rasi changes every half rasi at most, so its span lies inside the D-1 one or across its edge.
+    assert_ne!(rasi, hora);
+    for (i, bar) in [rasi, hora].iter().enumerate() {
+        let lagna = |page: &str| bars(page)[i].clone();
+        let here = lagna(&page);
+        let next = body(&bar[3]).await;
+        let previous = body(&bar[2]).await;
+        // The next span starts at the arrow's second; the previous ends at it.
+        assert_ne!(lagna(&next)[..2], here[..2], "{}", bar[3]);
+        assert_ne!(lagna(&previous)[..2], here[..2], "{}", bar[2]);
+        assert!(
+            bar[3].ends_with(&format!("time={}", lagna(&next)[0])),
+            "{}",
+            bar[3]
+        );
+        assert!(
+            bar[2].ends_with(&format!("time={}", lagna(&previous)[1])),
+            "{}",
+            bar[2]
+        );
+    }
+}
+
+#[tokio::test]
+async fn inside_the_polar_circle_the_chart_shows_without_lagna_span_bars() {
+    let response = get(&format!("/en/chart?{}", with(&TROMSO)), None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let page = page(response).await;
+    assert!(page.contains(r#"class="chakra""#));
+    assert!(!page.contains(r#"<p class="lagna-span">"#));
+}
+
+#[tokio::test]
+async fn with_a_picked_place_the_arrows_take_its_zones_offset_at_each_boundary() {
+    // Budapest (3054643) at 01:30 CEST; its clocks went back from 03:00 CEST to 02:00 CET meanwhile.
+    let page = body("/en/chart?date=2023-10-29&time=01%3A30&pick=3054643").await;
+    let [first, last, _, next] = bars(&page).swap_remove(0);
+    assert_eq!([&first[..], &last[..]], ["01:01:09", "02:43:50"]);
+    // 02:43:51 comes twice that night; the arrow means the second, in CET.
+    assert_eq!(
+        next,
+        "/en/chart?pick=3054643&date=2023-10-29&time=02:43:51&offset-pick=%2B01:00"
+    );
+    let [first, ..] = bars(&body(&next).await).swap_remove(0);
+    assert_eq!(first, "02:43:51");
 }

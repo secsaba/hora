@@ -144,6 +144,9 @@
 {% endfor %}
 </tbody>
 </table></div>{% endmacro %}
+{% macro lagna_span(chakra) %}{% if let Some(span) = chakra.lagna_span %}
+<p class="lagna-span"><a href="{{ span.previous }}" aria-label="{{ self.t("lagna-span-previous") }}" title="{{ self.t("lagna-span-previous") }}">←</a> <time>{{ span.first }}</time> – <time>{{ span.last }}</time> <a href="{{ span.next }}" aria-label="{{ self.t("lagna-span-next") }}" title="{{ self.t("lagna-span-next") }}">→</a></p>
+{% endif %}{% endmacro %}
 {% macro chakra(drawing, title_id, title) %}
 <svg class="chakra" viewBox="-2 -2 484 484" role="group" aria-labelledby="{{ title_id }}">
 <title id="{{ title_id }}">{{ title }}</title>
@@ -279,6 +282,7 @@ main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.i
 <h2><a href="/{{ lang.code() }}/kb/chart">{{ self.t("chart") }}</a></h2>
 <figure>
 {% call chakra(view.rasi.drawing, "chakra-title", self.t("chakra-title")) %}{% endcall %}
+{% call lagna_span(view.rasi) %}{% endcall %}
 <figcaption>{{ self.t("chakra-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.rasi.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}</figcaption>
 </figure>
 </div>
@@ -292,6 +296,7 @@ main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.i
 </ul></nav>
 <figure>
 {% call chakra(view.varga.drawing, "varga-title", shown.name) %}{% endcall %}
+{% call lagna_span(view.varga) %}{% endcall %}
 <figcaption>{{ self.t("varga-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.varga.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}</figcaption>
 </figure>
 </section>
