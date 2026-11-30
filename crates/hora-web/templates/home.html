@@ -283,7 +283,7 @@ main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.i
 <figure>
 {% call chakra(view.rasi.drawing, "chakra-title", self.t("chakra-title")) %}{% endcall %}
 {% call lagna_span(view.rasi) %}{% endcall %}
-<figcaption>{{ self.t("chakra-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.rasi.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}</figcaption>
+<figcaption>{{ self.t("chakra-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.rasi.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}{% if view.rasi.lagna_span.is_some() %} {{ self.t("chakra-legend-span") }}{% endif %}</figcaption>
 </figure>
 </div>
 {% for shown in view.vargas %}{% if shown.parts == view.parts %}
@@ -297,7 +297,7 @@ main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.i
 <figure>
 {% call chakra(view.varga.drawing, "varga-title", shown.name) %}{% endcall %}
 {% call lagna_span(view.varga) %}{% endcall %}
-<figcaption>{{ self.t("varga-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.varga.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}</figcaption>
+<figcaption>{{ self.t("varga-legend") }}{% if view.vedic_day.is_some() %} {{ self.t("chakra-legend-special") }}{% endif %} {{ self.t("chakra-legend-arudha") }}{% if view.varga.drawing.areas[0].number.is_some() %} {{ self.t("chakra-legend-north") }}{% endif %}{% if view.varga.lagna_span.is_some() %} {{ self.t("chakra-legend-span") }}{% endif %}</figcaption>
 </figure>
 </section>
 {% endif %}{% endfor %}

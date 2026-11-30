@@ -814,6 +814,8 @@ varga-legend = A La a lagna. Az R retrográd grahát jelöl. A varga chakra csak
 # The arrows under each chakra to the chart at the lagna's neighbouring spans.
 lagna-span-previous = A lagna előző rasija
 lagna-span-next = A lagna következő rasija
+# Appended to a chakra's legend when its lagna span shows below it.
+chakra-legend-span = Az alatta álló időpontok a lagna-szakasz határai: az első és az utolsó másodperc, amikor a lagna ebben a rasiban áll; a nyilak az előző és a következő szakaszra lépnek.
 vargas = Vargák
 varga = Varga
 amsabala = Amsabala

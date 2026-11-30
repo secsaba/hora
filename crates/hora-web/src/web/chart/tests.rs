@@ -1177,6 +1177,9 @@ async fn each_chakras_arrows_lead_to_a_chart_whose_lagna_has_moved_on() {
         ),
     ] {
         let page = body(&format!("/{}/chart?{CHART_1}&varga=d2", lang.code())).await;
+        // Both figcaptions say what the bar's times are.
+        let legend = ["the lagna span:", "a lagna-szakasz határai"][usize::from(lang == Lang::Hu)];
+        assert_eq!(page.matches(legend).count(), 2, "{legend}");
         for label in labels {
             assert_eq!(
                 page.matches(&format!(r#"aria-label="{label}""#)).count(),
@@ -1217,6 +1220,7 @@ async fn inside_the_polar_circle_the_chart_shows_without_lagna_span_bars() {
     let page = page(response).await;
     assert!(page.contains(r#"class="chakra""#));
     assert!(!page.contains(r#"<p class="lagna-span">"#));
+    assert!(!page.contains("the lagna span:"));
 }
 
 #[tokio::test]
