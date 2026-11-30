@@ -226,7 +226,7 @@ pub async fn calculate(request: Request) -> Result<Sky, Error> {
 
 /// The birth's lagna span for each pair of D-1 longitudes (degrees) bounding it, on the process-wide pool:
 /// from when the lagna last reached the first before the birth until it next reaches the second.
-/// `None` where it is not found: inside the polar circles, where the lagna can jump (see `POLAR`), or near the files' ends.
+/// `None` where it is not found: beyond `POLAR`, 66°, where the lagna can jump, or near the files' ends.
 pub async fn lagna_spans(
     request: Request,
     bounds: Vec<[f64; 2]>,
