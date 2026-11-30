@@ -138,15 +138,15 @@ fn the_lagna_has_no_amsabala() {
 
 #[test]
 fn a_d1_lagna_span_is_the_whole_rasi() {
-    assert_eq!(lagna_span(Varga::RasiChart, 100.0), [90.0, 120.0]);
+    assert_eq!(lagna_span_bounds(Varga::RasiChart, 100.0), [90.0, 120.0]);
 }
 
 #[test]
 fn the_d2_lagna_stays_in_cancer_from_aries_15_to_taurus_15() {
     // Aries' 2nd hora and Taurus' 1st are both the Moon's, Cancer (§6.2.2).
-    assert_eq!(lagna_span(Varga::Hora, 20.0), [15.0, 45.0]);
+    assert_eq!(lagna_span_bounds(Varga::Hora, 20.0), [15.0, 45.0]);
     // Pisces' 2nd and Aries' 1st are both Leo, across 0° Aries.
-    assert_eq!(lagna_span(Varga::Hora, 350.0), [345.0, 15.0]);
+    assert_eq!(lagna_span_bounds(Varga::Hora, 350.0), [345.0, 15.0]);
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn every_lagna_span_ends_exactly_where_its_varga_rasi_changes() {
         for k in 0..12 * u32::from(v.parts()) {
             let lagna = (f64::from(k) + 0.5) * RASI_SPAN / n;
             let here = varga(v, lagna);
-            let [from, to] = lagna_span(v, lagna);
+            let [from, to] = lagna_span_bounds(v, lagna);
             let at = |degrees: f64| varga(v, degrees.rem_euclid(360.0));
             assert_eq!(at(from), here, "{v:?} {lagna}");
             assert_ne!(at(from - half), here, "{v:?} {lagna}");

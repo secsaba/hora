@@ -145,7 +145,7 @@ fn varga_at(varga: Varga, r: Rasi, at: u32) -> Rasi {
 
 /// The D-1 longitudes (degrees) where the lagna's span in `varga` starts and ends: where its rasi in `varga` changes,
 /// neighbouring parts with the same rasi merged (ch. 6 §6.2). The start is above the end across 0° Aries.
-pub fn lagna_span(varga: Varga, lagna: f64) -> [f64; 2] {
+pub fn lagna_span_bounds(varga: Varga, lagna: f64) -> [f64; 2] {
     const RASI: u32 = 30 * 3600;
     let n = u32::from(varga.parts());
     let parts = 12 * n;

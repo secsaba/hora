@@ -523,7 +523,7 @@ pub(crate) async fn chart_page(
                     }
                     Ok(mut view) => {
                         let bounds = [Varga::RasiChart, shown.varga]
-                            .map(|varga| hora_chart::lagna_span(varga, sky.lagna));
+                            .map(|varga| hora_chart::lagna_span_bounds(varga, sky.lagna));
                         // The chart stands without its bars: a failed or overloaded search (logged there) only leaves them out.
                         if let Ok(spans) =
                             hora_swe::lagna_spans(request.clone(), bounds.to_vec()).await
