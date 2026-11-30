@@ -763,10 +763,14 @@ impl Swe {
         target: f64,
         way: f64,
     ) -> Result<Option<f64>, Error> {
-        // Walked, not Newton's, which strays near `POLAR`; there the lagna's fastest two minutes are ~21°, far from 180°.
-        let step = HOUR / 30.0;
-        let passed = |at: f64| -> Result<bool, Error> {
-            Ok(toward(self.lagna(r, at)?.longitude - target) * way >= 0.0)
+        // Walked (Newton's alone strays near `POLAR`), ≤90° a step at the lagna's top speed, 361°/day ÷ (cos ε − sin ε tan φ).
+        let (sin, cos) = 24f64.to_radians().sin_cos();
+        let step =
+            (90.0 / 361.0 * (cos - sin * r.latitude.abs().to_radians().tan())).max(HOUR / 30.0);
+        // How far past `target` the lagna is at `at` going `way`, and its speed, both in degrees.
+        let past = |at: f64| -> Result<(f64, f64), Error> {
+            let lagna = self.lagna(r, at)?;
+            Ok((toward(lagna.longitude - target) * way, lagna.speed))
         };
         let mut near = jd;
         for _ in 0..720 {
@@ -774,17 +778,28 @@ impl Swe {
             if !(FILES_START..FILES_END).contains(&far) {
                 return Ok(None);
             }
-            if passed(far)? {
-                let (mut near, mut far) = (near, far);
-                while (far - near).abs() > 1e-9 {
-                    let mid = (near + far) / 2.0;
-                    if passed(mid)? {
-                        far = mid;
+            if past(far)?.0 >= 0.0 {
+                // Newton's inside the bracket, halving it where a step would leave it.
+                let (mut near, mut far, mut at) = (near, far, far);
+                for _ in 0..60 {
+                    let (by, speed) = past(at)?;
+                    if by >= 0.0 {
+                        far = at;
                     } else {
-                        near = mid;
+                        near = at;
                     }
+                    let newton = at - way * by / speed;
+                    let next = if (newton - near) * (newton - far) < 0.0 {
+                        newton
+                    } else {
+                        (near + far) / 2.0
+                    };
+                    if (next - at).abs() < 1e-9 || (far - near).abs() < 1e-9 {
+                        return Ok(Some(next));
+                    }
+                    at = next;
                 }
-                return Ok(Some((near + far) / 2.0));
+                return Ok(None);
             }
             near = far;
         }
@@ -2186,7 +2201,7 @@ mod tests {
             unsafe { ffi::swe_set_sid_mode(chart_1.ayanamsa as i32, 0.0, 0.0) };
             let second = 1.0 / 86400.0;
             // Up to just short of `POLAR`, where the lagna's speed swings most and a search can land a day off.
-            let places = [chart_1.latitude, 60.0, 64.0, 65.9].map(|latitude| Request {
+            let places = [chart_1.latitude, 0.0, 60.0, 64.0, 65.9, -65.9].map(|latitude| Request {
                 latitude,
                 ..chart_1.clone()
             });
