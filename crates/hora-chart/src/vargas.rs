@@ -149,8 +149,7 @@ pub fn lagna_span_bounds(varga: Varga, lagna: f64) -> [f64; 2] {
     const RASI: u32 = 30 * 3600;
     let n = u32::from(varga.parts());
     let parts = 12 * n;
-    // Where the pth part from 0° Aries starts, in arcseconds: the first whole one `varga` puts in it.
-    // Trimsamsa's marks are whole degrees, so its 30 one-degree parts hold them too.
+    // In whole arcseconds, the first `varga` puts in the part; Trimsamsa's whole-degree marks fall on its 1° parts too.
     let start = |p: u32| p % parts / n * RASI + (p % n * RASI).div_ceil(n);
     let rasi_of = |p: u32| varga_at(varga, RASIS[(p % parts / n) as usize], start(p) % RASI);
     let (r, degrees) = rasi(lagna);

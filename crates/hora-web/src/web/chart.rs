@@ -73,8 +73,7 @@ pub(crate) fn lagna_span(
         // Mid-second, clear of the day's edge.
         let [year, month, day] = hora_swe::civil_date((local as f64 + 0.5) / 86400.0, calendar);
         let (date, time) = (format!("{year:04}-{month:02}-{day:02}"), time(local));
-        // In a repeated hour the zone would refuse the time; offset-pick states the offset even over a picked place.
-        // Anywhere else in a zone it goes, so the chart takes the zone's offset again.
+        // The zone refuses a repeated hour's time, so only there does the link state its offset.
         let offset = fold.map(offset_param);
         let mut fields = vec![("date", Some(&date[..])), ("time", Some(&time[..]))];
         fields.extend(zone.map(|_| ("offset-pick", offset.as_deref())));
