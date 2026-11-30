@@ -64,11 +64,15 @@ pub(crate) fn kth(from: Rasi, k: usize) -> Rasi {
 
 /// The rasi `longitude` falls in in `varga`, by the part of its rasi it is in (ch. 6 §6.2, ADR 0009).
 pub fn varga(varga: Varga, longitude: f64) -> Rasi {
-    use Rasi::*;
-    use Varga::*;
     let (r, degrees) = rasi(longitude);
     // Whole arcseconds, as for dignities: 9°59′59.9″ is still the 1st drekkana, 10°00′00″ the 2nd.
-    let at = arcseconds(degrees);
+    varga_at(varga, r, arcseconds(degrees))
+}
+
+/// The rasi `at` whole arcseconds into rasi `r` falls in in `varga`.
+fn varga_at(varga: Varga, r: Rasi, at: u32) -> Rasi {
+    use Rasi::*;
+    use Varga::*;
     let part = (at * u32::from(varga.parts()) / (30 * 3600)) as usize;
     let odd = r.parity() == Parity::Vishama;
     let by_parity = |odd_rasi, even_rasi| if odd { odd_rasi } else { even_rasi };
@@ -137,6 +141,26 @@ pub fn varga(varga: Varga, longitude: f64) -> Rasi {
         }
     };
     kth(start, part * step + 1)
+}
+
+/// The D-1 longitudes (degrees) where the lagna's span in `varga` starts and ends: where its rasi in `varga` changes,
+/// neighbouring parts with the same rasi merged (ch. 6 §6.2). The start is above the end across 0° Aries.
+pub fn lagna_span(varga: Varga, lagna: f64) -> [f64; 2] {
+    const RASI: u32 = 30 * 3600;
+    let n = u32::from(varga.parts());
+    let parts = 12 * n;
+    // Where the pth part from 0° Aries starts, in arcseconds: the first whole one `varga` puts in it.
+    // Trimsamsa's marks are whole degrees, so its 30 one-degree parts hold them too.
+    let start = |p: u32| p % parts / n * RASI + (p % n * RASI).div_ceil(n);
+    let rasi_of = |p: u32| varga_at(varga, RASIS[(p % parts / n) as usize], start(p) % RASI);
+    let (r, degrees) = rasi(lagna);
+    let p = r as u32 * n + arcseconds(degrees) * n / RASI;
+    let here = rasi_of(p);
+    let back = (1..parts)
+        .take_while(|i| rasi_of(p + parts - i) == here)
+        .count() as u32;
+    let ahead = (1..parts).take_while(|i| rasi_of(p + i) == here).count() as u32;
+    [start(p + parts - back), start(p + ahead + 1)].map(|at| f64::from(at) / 3600.0)
 }
 
 /// The four groups of varga chakras amsabala is counted over (ch. 6 §6.6).
