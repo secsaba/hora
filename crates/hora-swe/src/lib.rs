@@ -111,7 +111,7 @@ pub struct NewMoon {
     pub longitude: f64,
 }
 
-/// When a panchaanga limb running at the birth started and ends, as UT Julian days and as Julian days of the birth time's clock.
+/// When a panchaanga limb or a lagna span running at the birth started and ends, as UT Julian days and as Julian days of the birth time's clock.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Span {
     pub start: f64,
@@ -224,6 +224,16 @@ pub async fn calculate(request: Request) -> Result<Sky, Error> {
     calculate_on(pool, request).await
 }
 
+/// The birth's lagna span for each pair of D-1 longitudes (degrees) bounding it, on the process-wide pool:
+/// from when the lagna last reached the first before the birth until it next reaches the second.
+/// `None` where it is not found: inside the polar circles, where the lagna can jump (see `POLAR`), or near the files' ends.
+pub async fn lagna_spans(
+    request: Request,
+    bounds: Vec<[f64; 2]>,
+) -> Result<Vec<Option<Span>>, Error> {
+    submit(pool, request, |reply| Work::LagnaSpans(bounds, reply)).await
+}
+
 /// Every rule `request` breaks, as `calculate` would name them, without queueing it.
 pub fn validate(request: &Request) -> Result<(), Vec<Rule>> {
     checked_jd(request).map(drop)
@@ -311,22 +321,63 @@ struct Job {
     deadline: Instant,
     /// Whoever sets it first owns the job: a worker calculates it, the caller at its deadline gives up on it.
     taken: Arc<AtomicBool>,
-    reply: oneshot::Sender<Result<Sky, Error>>,
+    work: Work,
+}
+
+/// What a job calculates for its request, and where the answer goes.
+enum Work {
+    Sky(oneshot::Sender<Result<Sky, Error>>),
+    LagnaSpans(
+        Vec<[f64; 2]>,
+        oneshot::Sender<Result<Vec<Option<Span>>, Error>>,
+    ),
 }
 
 impl Job {
     /// A job the worker answers `Overloaded` without calling C; to a gone caller that answer goes nowhere.
     /// The swap comes last, so a skipped job is never claimed.
     fn skip(&self, closing: bool) -> bool {
-        closing
-            || Instant::now() > self.deadline
-            || self.reply.is_closed()
-            || self.taken.swap(true, Ordering::SeqCst)
+        let gone = match &self.work {
+            Work::Sky(reply) => reply.is_closed(),
+            Work::LagnaSpans(_, reply) => reply.is_closed(),
+        };
+        closing || Instant::now() > self.deadline || gone || self.taken.swap(true, Ordering::SeqCst)
+    }
+
+    /// Calculates the job on this worker, or answers `Overloaded` when it is skipped.
+    fn run(self, swe: &Swe, closing: bool) {
+        let skip = self.skip(closing);
+        match self.work {
+            Work::Sky(reply) => {
+                let sky = if skip {
+                    Err(Error::Overloaded)
+                } else {
+                    swe.sky(&self.request, self.jd)
+                };
+                let _ = reply.send(sky);
+            }
+            Work::LagnaSpans(bounds, reply) => {
+                let spans = if skip {
+                    Err(Error::Overloaded)
+                } else {
+                    swe.lagna_spans(&self.request, self.jd, &bounds)
+                };
+                let _ = reply.send(spans);
+            }
+        }
     }
 }
 
-/// Starts the pool only for a valid request, so a bad one never reads the environment or spawns workers.
 async fn calculate_on<'a>(pool: impl FnOnce() -> &'a Pool, request: Request) -> Result<Sky, Error> {
+    submit(pool, request, Work::Sky).await
+}
+
+/// Starts the pool only for a valid request, so a bad one never reads the environment or spawns workers.
+async fn submit<'a, T>(
+    pool: impl FnOnce() -> &'a Pool,
+    request: Request,
+    work: impl FnOnce(oneshot::Sender<Result<T, Error>>) -> Work,
+) -> Result<T, Error> {
     let jd = checked_jd(&request).map_err(Error::InvalidInput)?;
     let (reply, mut answer) = oneshot::channel();
     let deadline = Instant::now() + QUEUE_WAIT;
@@ -336,7 +387,7 @@ async fn calculate_on<'a>(pool: impl FnOnce() -> &'a Pool, request: Request) -> 
         jd,
         deadline,
         taken: Arc::clone(&taken),
-        reply,
+        work: work(reply),
     };
     let sent = match &*pool().queue.read().expect("no panics holding the lock") {
         Some(queue) => queue.try_send(job),
@@ -350,13 +401,13 @@ async fn calculate_on<'a>(pool: impl FnOnce() -> &'a Pool, request: Request) -> 
             return Err(Error::Ephemeris);
         }
     }
-    let sky = match tokio::time::timeout_at(deadline.into(), &mut answer).await {
-        Ok(sky) => sky,
+    let answer = match tokio::time::timeout_at(deadline.into(), &mut answer).await {
+        Ok(answer) => answer,
         // No worker took it within QUEUE_WAIT; one that did keeps calculating, per ADR 0001.
         Err(_) if !taken.swap(true, Ordering::SeqCst) => return Err(Error::Overloaded),
         Err(_) => answer.await,
     };
-    sky.unwrap_or_else(|_| {
+    answer.unwrap_or_else(|_| {
         tracing::error!("Swiss Ephemeris worker dropped a job");
         Err(Error::Ephemeris)
     })
@@ -515,12 +566,7 @@ fn spawn(path: CString, workers: usize, queue: usize) -> Pool {
                         let job = rx.lock().expect("no worker panics holding the lock").recv();
                         // shutdown() dropped the sender and the queue is empty; dropping swe calls swe_close.
                         let Ok(job) = job else { return };
-                        let sky = if job.skip(closing.load(Ordering::SeqCst)) {
-                            Err(Error::Overloaded)
-                        } else {
-                            swe.sky(&job.request, job.jd)
-                        };
-                        let _ = job.reply.send(sky);
+                        job.run(&swe, closing.load(Ordering::SeqCst));
                     }
                 })
                 .expect("spawn Swiss Ephemeris worker")
@@ -580,7 +626,7 @@ impl Swe {
             unsafe { ffi::swe_get_ayanamsa_ex_ut(jd, aya_flags, &mut ayanamsa, serr.as_mut_ptr()) };
         check(ret, &mut serr)?;
 
-        let lagna = self.lagna(r, jd)?;
+        let lagna = self.lagna(r, jd)?.longitude;
 
         // A NaN would show as a confident Aries 0°; Ephemeris sends the user to the failure page instead.
         let finite = positions
@@ -619,14 +665,16 @@ impl Swe {
         })
     }
 
-    /// The sidereal lagna at `jd` (UT) for the request's place; the sidereal mode must already be set.
-    fn lagna(&self, r: &Request, jd: f64) -> Result<f64, Error> {
+    /// The sidereal lagna and its speed at `jd` (UT) for the request's place; the sidereal mode must already be set.
+    fn lagna(&self, r: &Request, jd: f64) -> Result<Position, Error> {
         // Equal houses never fail (Placidus and Koch do inside the polar circle); only ascmc[0] is used.
         // TRUEPOS as in `position`: a star-fixed ayanamsa's star is otherwise taken with aberration, up to ~20″ off the grahas'.
         let (mut cusps, mut ascmc) = ([0.0; 13], [0.0; 10]);
-        // SAFETY: cusps holds 13 doubles and ascmc 10, as the library requires for this house system.
+        let (mut cusp_speed, mut ascmc_speed) = ([0.0; 13], [0.0; 10]);
+        let mut serr = [0 as c_char; 256];
+        // SAFETY: cusps and their speeds hold 13 doubles, ascmc and theirs 10, as the library requires for this house system; serr 256 bytes.
         let ret = unsafe {
-            ffi::swe_houses_ex(
+            ffi::swe_houses_ex2(
                 jd,
                 ffi::SEFLG_SIDEREAL | ffi::SEFLG_TRUEPOS,
                 r.latitude,
@@ -634,25 +682,104 @@ impl Swe {
                 c_int::from(b'E'),
                 cusps.as_mut_ptr(),
                 ascmc.as_mut_ptr(),
+                cusp_speed.as_mut_ptr(),
+                ascmc_speed.as_mut_ptr(),
+                serr.as_mut_ptr(),
             )
         };
         if ret < 0 {
-            tracing::error!("swe_houses_ex failed");
+            tracing::error!("swe_houses_ex2 failed");
             return Err(Error::Ephemeris);
         }
-        let lagna = ascmc[0];
-        if !lagna.is_finite() {
+        let (longitude, speed) = (ascmc[0], ascmc_speed[0]);
+        if !(longitude.is_finite() && speed.is_finite()) {
             tracing::error!("non-finite lagna at jd {jd}");
             return Err(Error::Ephemeris);
         }
-        Ok(lagna)
+        Ok(Position { longitude, speed })
+    }
+
+    /// `lagna_spans` for a birth at `jd` (UT, from `checked_jd`).
+    fn lagna_spans(
+        &self,
+        r: &Request,
+        jd: f64,
+        bounds: &[[f64; 2]],
+    ) -> Result<Vec<Option<Span>>, Error> {
+        let jd = self.ut(r, jd)?;
+        // SAFETY: a plain value in; the mode is per thread, and the previous job may have set another.
+        unsafe { ffi::swe_set_sid_mode(r.ayanamsa as i32, 0.0, 0.0) };
+        bounds
+            .iter()
+            .map(|&bounds| self.lagna_span(r, jd, bounds))
+            .collect()
+    }
+
+    /// The lagna's span from `from` to `to` (degrees) around a birth at `jd` (UT); `None` where it is not found.
+    fn lagna_span(
+        &self,
+        r: &Request,
+        jd: f64,
+        [from, to]: [f64; 2],
+    ) -> Result<Option<Span>, Error> {
+        if r.latitude.abs() > POLAR {
+            return Ok(None);
+        }
+        let lagna = self.lagna(r, jd)?;
+        if lagna.speed <= 0.0 {
+            return Ok(None);
+        }
+        let start =
+            self.lagna_crossing(r, jd - toward(lagna.longitude - from) / lagna.speed, from)?;
+        let end = self.lagna_crossing(r, jd + toward(to - lagna.longitude) / lagna.speed, to)?;
+        // A link to either end's neighbour must be a chart `checked_jd` accepts; an hour covers the rounding and local apparent time.
+        let window = FILES_START + SUN_SEARCH + HOUR..FILES_END - SUN_SEARCH - HOUR;
+        let (Some(start), Some(end)) = (start, end) else {
+            return Ok(None);
+        };
+        // Newton stops within a millisecond, so a birth on a boundary may land a hair outside; anything more is a wrong crossing.
+        let near = 1e-6;
+        if !(start < jd + near && jd < end + near && end - start < 1.0)
+            || !(window.contains(&start) && window.contains(&end))
+        {
+            return Ok(None);
+        }
+        let (start, end) = (start.min(jd), end.max(jd.next_up()));
+        Ok(Some(Span {
+            start,
+            end,
+            clock_start: self.clock(r, start)?,
+            clock_end: self.clock(r, end)?,
+        }))
+    }
+
+    /// The moment (UT) nearest `jd` when the lagna is at `target` degrees, by Newton's method; `None` if it is not found.
+    fn lagna_crossing(&self, r: &Request, mut jd: f64, target: f64) -> Result<Option<f64>, Error> {
+        for _ in 0..20 {
+            if !(FILES_START..FILES_END).contains(&jd) {
+                return Ok(None);
+            }
+            let lagna = self.lagna(r, jd)?;
+            if lagna.speed <= 0.0 {
+                return Ok(None);
+            }
+            let step = toward(lagna.longitude - target) / lagna.speed;
+            jd -= step;
+            // About a millisecond, as `crossing`.
+            if step.abs() < 1e-8 {
+                return Ok(Some(jd));
+            }
+        }
+        Ok(None)
     }
 
     /// `Sky::part_lagnas` for the half of the Vedic day from `start` to `end` (UT).
     fn part_lagnas(&self, r: &Request, [start, end]: [f64; 2]) -> Result<[[f64; 2]; 8], Error> {
         let mut lagnas = [[0.0; 2]; 8];
         for (k, lagna) in lagnas.as_flattened_mut().iter_mut().enumerate() {
-            *lagna = self.lagna(r, start + (end - start) * k as f64 / 16.0)?;
+            *lagna = self
+                .lagna(r, start + (end - start) * k as f64 / 16.0)?
+                .longitude;
         }
         Ok(lagnas)
     }
@@ -948,6 +1075,9 @@ struct Angle {
 }
 
 const HOUR: f64 = 1.0 / 24.0;
+/// Beyond this latitude (degrees) the lagna can jump half the zodiac at once (swehouse.c:1382), so a span has no
+/// crossing to end at; the polar circles are at about 66°34′.
+const POLAR: f64 = 66.0;
 /// The mean time from one new Moon to the next, in days; a single month is up to about 7 h off it.
 const SYNODIC_MONTH: f64 = 29.530_589;
 
@@ -1061,6 +1191,7 @@ mod ffi {
             daya: *mut c_double,
             serr: *mut c_char,
         ) -> i32;
+        #[cfg(test)]
         pub fn swe_houses_ex(
             tjd_ut: c_double,
             iflag: i32,
@@ -1069,6 +1200,18 @@ mod ffi {
             hsys: c_int,
             cusps: *mut c_double,
             ascmc: *mut c_double,
+        ) -> c_int;
+        pub fn swe_houses_ex2(
+            tjd_ut: c_double,
+            iflag: i32,
+            geolat: c_double,
+            geolon: c_double,
+            hsys: c_int,
+            cusps: *mut c_double,
+            ascmc: *mut c_double,
+            cusp_speed: *mut c_double,
+            ascmc_speed: *mut c_double,
+            serr: *mut c_char,
         ) -> c_int;
     }
 }
@@ -1303,7 +1446,7 @@ mod tests {
                 jd,
                 deadline,
                 taken: Arc::default(),
-                reply,
+                work: Work::Sky(reply),
             };
             (job, answer)
         };
@@ -2005,6 +2148,61 @@ mod tests {
                 "month {month}: {some} days, {none} without"
             );
         }
+    }
+
+    #[test]
+    fn the_lagna_is_in_another_rasi_or_part_one_second_outside_its_span() {
+        single_threaded(|swe| {
+            let [r, ..] = book_births(Ayanamsa::Lahiri, NodeType::Mean);
+            // SAFETY: a plain value in, as `lagna_spans` sets it.
+            unsafe { ffi::swe_set_sid_mode(r.ayanamsa as i32, 0.0, 0.0) };
+            let second = 1.0 / 86400.0;
+            // Every 1 h 7 min for ten days: births all round the zodiac.
+            for jd in (0..215).map(|i| 2451644.5 + f64::from(i) * 0.0465) {
+                // A rasi, and a half-degree part such as D-60's.
+                for size in [30.0, 0.5] {
+                    let part = |at| (swe.lagna(&r, at).unwrap().longitude / size).floor();
+                    let from = part(jd) * size;
+                    let span = swe
+                        .lagna_spans(&r, jd, &[[from, (from + size) % 360.0]])
+                        .unwrap()[0]
+                        .unwrap_or_else(|| panic!("{jd} {size}"));
+                    assert!(span.start <= jd && jd < span.end, "{jd}: {span:?}");
+                    assert_ne!(part(span.start - second), part(jd), "{jd}: {span:?}");
+                    assert_eq!(part(span.start + second), part(jd), "{jd}: {span:?}");
+                    assert_eq!(part(span.end - second), part(jd), "{jd}: {span:?}");
+                    assert_ne!(part(span.end + second), part(jd), "{jd}: {span:?}");
+                    assert!(span.end - span.start < 0.25, "{jd}: {span:?}");
+                }
+            }
+        });
+    }
+
+    #[tokio::test]
+    async fn lagna_spans_are_in_the_births_clock_and_none_inside_the_polar_circle() {
+        let [chart_1, ..] = book_births(Ayanamsa::Lahiri, NodeType::Mean);
+        let request = Request {
+            utc_offset: UtcOffset::Stated(-4 * 3600),
+            ..chart_1
+        };
+        let lagna = calculate(request.clone()).await.unwrap().lagna;
+        let from = (lagna / 30.0).floor() * 30.0;
+        let [span] = lagna_spans(request, vec![[from, from + 30.0]])
+            .await
+            .unwrap()[..]
+        else {
+            panic!("one span");
+        };
+        let span = span.unwrap();
+        let offset = -4.0 / 24.0;
+        assert_eq!(
+            [span.clock_start, span.clock_end],
+            [span.start + offset, span.end + offset]
+        );
+        let polar = lagna_spans(tromso(3, 20, 12, 0), vec![[0.0, 30.0]])
+            .await
+            .unwrap();
+        assert_eq!(polar, [None]);
     }
 
     #[tokio::test]
