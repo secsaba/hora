@@ -687,10 +687,7 @@ impl Swe {
                 serr.as_mut_ptr(),
             )
         };
-        if ret < 0 {
-            tracing::error!("swe_houses_ex2 failed");
-            return Err(Error::Ephemeris);
-        }
+        checked(ret < 0, ret, &mut serr)?;
         let (longitude, speed) = (ascmc[0], ascmc_speed[0]);
         if !(longitude.is_finite() && speed.is_finite()) {
             tracing::error!("non-finite lagna at jd {jd}");
@@ -1095,7 +1092,15 @@ const SYNODIC_MONTH: f64 = 29.530_589;
 
 /// Fails on a C error or on any ephemeris other than the .se1 files, e.g. a Moshier fallback.
 fn check(ret: i32, serr: &mut [c_char; 256]) -> Result<(), Error> {
-    let failed = ret < 0 || ret & ffi::EPHEMERIS_MASK != ffi::SEFLG_SWIEPH;
+    checked(
+        ret < 0 || ret & ffi::EPHEMERIS_MASK != ffi::SEFLG_SWIEPH,
+        ret,
+        serr,
+    )
+}
+
+/// `check` for a call whose `ret` carries no ephemeris flags, failed as `failed` says.
+fn checked(failed: bool, ret: i32, serr: &mut [c_char; 256]) -> Result<(), Error> {
     if failed {
         let bytes = serr.map(|c| c as u8);
         let msg = CStr::from_bytes_until_nul(&bytes)
