@@ -1256,13 +1256,16 @@ async fn an_offset_picked_in_a_skipped_hour_shows_the_bar_in_that_offsets_clock(
     for offset in ["%2B01:00", "%2B02:00"] {
         let uri =
             format!("/en/chart?pick=3054643&date=2023-03-26&time=02%3A30&offset-pick={offset}");
-        let bars = bars(&body(&uri).await);
-        assert_eq!(bars.len(), 2, "{offset}");
-        for [first, last, ..] in bars {
+        let here = bars(&body(&uri).await);
+        assert_eq!(here.len(), 2, "{offset}");
+        for (i, [first, last, _, next]) in here.into_iter().enumerate() {
             assert!(
                 first.as_str() <= "02:30:00" && "02:30:00" <= last.as_str(),
                 "{offset}: {first} – {last}"
             );
+            // The arrow keeps the stated clock, so the next chart's span starts at its time.
+            let [first, ..] = bars(&body(&next).await).swap_remove(i);
+            assert!(next.ends_with(&format!("time={first}")), "{next}: {first}");
         }
     }
 }
