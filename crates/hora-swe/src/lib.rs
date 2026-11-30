@@ -725,23 +725,14 @@ impl Swe {
         if r.latitude.abs() > POLAR {
             return Ok(None);
         }
-        let lagna = self.lagna(r, jd)?;
-        if lagna.speed <= 0.0 {
-            return Ok(None);
-        }
-        let start =
-            self.lagna_crossing(r, jd - toward(lagna.longitude - from) / lagna.speed, from)?;
-        let end = self.lagna_crossing(r, jd + toward(to - lagna.longitude) / lagna.speed, to)?;
+        let start = self.lagna_crossing(r, jd, from, -1.0)?;
+        let end = self.lagna_crossing(r, jd, to, 1.0)?;
         // A link to either end's neighbour must be a chart `checked_jd` accepts; an hour covers the rounding and local apparent time.
         let window = FILES_START + SUN_SEARCH + HOUR..FILES_END - SUN_SEARCH - HOUR;
         let (Some(start), Some(end)) = (start, end) else {
             return Ok(None);
         };
-        // Newton stops within a millisecond, so a birth on a boundary may land a hair outside; anything more is a wrong crossing.
-        let near = 1e-6;
-        if !(start < jd + near && jd < end + near && end - start < 1.0)
-            || !(window.contains(&start) && window.contains(&end))
-        {
+        if !(window.contains(&start) && window.contains(&end)) {
             return Ok(None);
         }
         let (start, end) = (start.min(jd), end.max(jd.next_up()));
@@ -753,22 +744,39 @@ impl Swe {
         }))
     }
 
-    /// The moment (UT) nearest `jd` when the lagna is at `target` degrees, by Newton's method; `None` if it is not found.
-    fn lagna_crossing(&self, r: &Request, mut jd: f64, target: f64) -> Result<Option<f64>, Error> {
-        for _ in 0..20 {
-            if !(FILES_START..FILES_END).contains(&jd) {
+    /// The moment (UT) the lagna is at `target` degrees, nearest `jd` going back (`way` -1) or forward (1), to about
+    /// 0.1 ms; `None` if it is not within a day or the files.
+    fn lagna_crossing(
+        &self,
+        r: &Request,
+        jd: f64,
+        target: f64,
+        way: f64,
+    ) -> Result<Option<f64>, Error> {
+        // Walked, not Newton's, which strays near `POLAR`; there the lagna's fastest two minutes are ~21°, far from 180°.
+        let step = HOUR / 30.0;
+        let passed = |at: f64| -> Result<bool, Error> {
+            Ok(toward(self.lagna(r, at)?.longitude - target) * way >= 0.0)
+        };
+        let mut near = jd;
+        for _ in 0..720 {
+            let far = near + way * step;
+            if !(FILES_START..FILES_END).contains(&far) {
                 return Ok(None);
             }
-            let lagna = self.lagna(r, jd)?;
-            if lagna.speed <= 0.0 {
-                return Ok(None);
+            if passed(far)? {
+                let (mut near, mut far) = (near, far);
+                while (far - near).abs() > 1e-9 {
+                    let mid = (near + far) / 2.0;
+                    if passed(mid)? {
+                        far = mid;
+                    } else {
+                        near = mid;
+                    }
+                }
+                return Ok(Some((near + far) / 2.0));
             }
-            let step = toward(lagna.longitude - target) / lagna.speed;
-            jd -= step;
-            // About a millisecond, as `crossing`.
-            if step.abs() < 1e-8 {
-                return Ok(Some(jd));
-            }
+            near = far;
         }
         Ok(None)
     }
@@ -2153,26 +2161,34 @@ mod tests {
     #[test]
     fn the_lagna_is_in_another_rasi_or_part_one_second_outside_its_span() {
         single_threaded(|swe| {
-            let [r, ..] = book_births(Ayanamsa::Lahiri, NodeType::Mean);
+            let [chart_1, ..] = book_births(Ayanamsa::Lahiri, NodeType::Mean);
             // SAFETY: a plain value in, as `lagna_spans` sets it.
-            unsafe { ffi::swe_set_sid_mode(r.ayanamsa as i32, 0.0, 0.0) };
+            unsafe { ffi::swe_set_sid_mode(chart_1.ayanamsa as i32, 0.0, 0.0) };
             let second = 1.0 / 86400.0;
+            // Up to just short of `POLAR`, where the lagna's speed swings most and a search can land a day off.
+            let places = [chart_1.latitude, 60.0, 64.0, 65.9].map(|latitude| Request {
+                latitude,
+                ..chart_1.clone()
+            });
             // Every 1 h 7 min for ten days: births all round the zodiac.
-            for jd in (0..215).map(|i| 2451644.5 + f64::from(i) * 0.0465) {
+            for (r, jd) in places
+                .iter()
+                .flat_map(|r| (0..215).map(move |i| (r, 2451644.5 + f64::from(i) * 0.0465)))
+            {
                 // A rasi, and a half-degree part such as D-60's.
                 for size in [30.0, 0.5] {
-                    let part = |at| (swe.lagna(&r, at).unwrap().longitude / size).floor();
+                    let part = |at| (swe.lagna(r, at).unwrap().longitude / size).floor();
                     let from = part(jd) * size;
                     let span = swe
-                        .lagna_spans(&r, jd, &[[from, (from + size) % 360.0]])
+                        .lagna_spans(r, jd, &[[from, (from + size) % 360.0]])
                         .unwrap()[0]
-                        .unwrap_or_else(|| panic!("{jd} {size}"));
+                        .unwrap_or_else(|| panic!("{} {jd} {size}", r.latitude));
                     assert!(span.start <= jd && jd < span.end, "{jd}: {span:?}");
                     assert_ne!(part(span.start - second), part(jd), "{jd}: {span:?}");
                     assert_eq!(part(span.start + second), part(jd), "{jd}: {span:?}");
                     assert_eq!(part(span.end - second), part(jd), "{jd}: {span:?}");
                     assert_ne!(part(span.end + second), part(jd), "{jd}: {span:?}");
-                    assert!(span.end - span.start < 0.25, "{jd}: {span:?}");
+                    assert!(span.end - span.start < 0.5, "{} {jd}: {span:?}", r.latitude);
                 }
             }
         });
