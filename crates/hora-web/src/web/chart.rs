@@ -75,24 +75,12 @@ pub(crate) fn lagna_span(
         let (local, fold) = local(seconds)?;
         // Mid-second, clear of the day's edge.
         let [year, month, day] = hora_swe::civil_date((local as f64 + 0.5) / 86400.0, calendar);
-        let kept: String = uri
-            .query()
-            .unwrap_or("")
-            .split('&')
-            .filter(|pair| {
-                !pair.is_empty() && !matches!(pair.split('=').next(), Some("date" | "time"))
-            })
-            .map(|pair| format!("{pair}&"))
-            .collect();
+        let (date, time) = (format!("{year:04}-{month:02}-{day:02}"), time(local));
+        let mut fields = vec![("date", &date[..]), ("time", &time[..])];
         // In a repeated hour the zone would refuse the time; offset-pick states the offset even over a picked place.
-        let offset = fold.map_or(String::new(), |o| {
-            format!("&offset-pick={}", offset_param(o))
-        });
-        Some(format!(
-            "{}?{kept}date={year:04}-{month:02}-{day:02}&time={}{offset}",
-            uri.path(),
-            time(local)
-        ))
+        let offset = fold.map(offset_param);
+        fields.extend(offset.as_deref().map(|o| ("offset-pick", o)));
+        Some(fields_href(uri, &fields, ""))
     };
     Some(LagnaSpan {
         first: time(local(ceil(start))?.0),
