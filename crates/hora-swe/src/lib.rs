@@ -735,7 +735,9 @@ impl Swe {
         if !(window.contains(&start) && window.contains(&end)) {
             return Ok(None);
         }
-        let (start, end) = (start.min(jd), end.max(jd.next_up()));
+        // Half a second, as rounding a moment by a hair either side of the birth's second takes it out of its span.
+        let half = 0.5 / 86400.0;
+        let (start, end) = (start.min(jd - half), end.max(jd + half));
         Ok(Some(Span {
             start,
             end,
@@ -848,7 +850,9 @@ impl Swe {
                 .crossing(jd + toward(to - degrees) / rate, measure, to)?
                 .ok_or_else(outside)?;
             // A birth under 1µ″ short of a boundary is past it (`arcseconds`), and Newton stops within a millisecond: the birth stays in its limb.
-            let (start, end) = (start.min(jd), end.max(jd.next_up()));
+            // Half a second, as rounding a moment by a hair either side of the birth's second takes it out of its span.
+            let half = 0.5 / 86400.0;
+            let (start, end) = (start.min(jd - half), end.max(jd + half));
             Ok(Span {
                 start,
                 end,
@@ -2190,6 +2194,34 @@ mod tests {
                     assert_ne!(part(span.end + second), part(jd), "{jd}: {span:?}");
                     assert!(span.end - span.start < 0.5, "{} {jd}: {span:?}", r.latitude);
                 }
+            }
+        });
+    }
+
+    #[test]
+    fn a_span_ending_a_hair_from_the_birth_still_rounds_up_to_the_births_second() {
+        single_threaded(|swe| {
+            let hair = 0.03 / 86400.0;
+            for second in 0..120 {
+                let r = on(
+                    Calendar::Gregorian,
+                    [2000, 4, 9, 21, second / 60, second % 60],
+                );
+                let jd = checked_jd(&r).unwrap();
+                // SAFETY: a plain value in, as `lagna_spans` sets it.
+                unsafe { ffi::swe_set_sid_mode(r.ayanamsa as i32, 0.0, 0.0) };
+                let at = |jd| swe.lagna(&r, jd).unwrap().longitude;
+                let (after, before) = (at(jd + hair), at(jd - hair));
+                let spans = swe
+                    .lagna_spans(&r, jd, &[[after, after + 30.0], [before - 30.0, before]])
+                    .unwrap();
+                let [Some(starts), Some(ends)] = spans[..] else {
+                    panic!("{second}: {spans:?}");
+                };
+                // As the web rounds them, in UT here.
+                let birth = (jd * 86400.0).round();
+                assert_eq!((starts.clock_start * 86400.0).ceil(), birth, "{second}");
+                assert_eq!((ends.clock_end * 86400.0).ceil() - 1.0, birth, "{second}");
             }
         });
     }
