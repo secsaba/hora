@@ -66,11 +66,8 @@ pub(crate) fn lagna_span(
         );
         Some((seconds + i64::from(offset), fold.then_some(offset)))
     };
-    let time = |seconds: i64| {
-        // A Julian day starts at noon.
-        let s = (seconds + 43200).rem_euclid(86400);
-        format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
-    };
+    // A Julian day starts at noon.
+    let time = |seconds: i64| seconds_hms((seconds + 43200).rem_euclid(86400));
     let href = |seconds: i64| -> Option<String> {
         let (local, fold) = local(seconds)?;
         // Mid-second, clear of the day's edge.
