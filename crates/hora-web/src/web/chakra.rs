@@ -19,7 +19,14 @@ pub struct Drawing {
     pub lines: &'static str,
     /// South and East Indian: one per rasi from Aries; North Indian: one per bhava from the 1st.
     pub areas: Vec<Area>,
+    /// South and East Indian: the scale of [`OM`] drawn in the empty middle box.
+    pub om: Option<f64>,
 }
+
+/// The Om, U+0950 from Noto Serif Devanagari Regular (SIL Open Font License 1.1), its ink centred on (0, 0).
+pub const OM: &str = "M252 310Q220 310 187 292Q154 276 126 250Q98 224 80 198L108 174Q134 200 164 220Q194 242 230 242Q262 242 284 226Q304 210 316 186Q328 162 334 134Q338 106 338 82Q338 46 330 16Q322 -16 306 -36Q288 -56 262 -56Q242 -56 226 -40Q210 -26 194 -2Q180 22 164 48Q148 74 130 97Q112 120 88 136Q64 150 32 150Q-12 150 -36 132Q-62 114 -88 82L-82 76Q-72 80 -56 86Q-40 92 -24 92Q12 92 38 78Q62 62 80 39Q98 16 112 -12Q128 -38 143 -62Q158 -86 180 -100Q202 -116 232 -116Q264 -116 288 -102Q314 -88 336 -66Q368 -32 388 11Q408 54 408 118Q408 162 392 206Q376 250 342 280Q308 310 252 310ZM-124 416Q-190 416 -246 374Q-300 332 -342 264Q-382 196 -408 116L-364 98Q-338 168 -307 223Q-276 278 -236 308Q-198 340 -150 340Q-92 340 -64 308Q-38 276 -38 234Q-38 196 -56 160Q-76 124 -108 102L-74 88Q-64 96 -54 104Q-44 114 -36 122Q-2 152 14 192Q32 232 32 268Q32 314 11 348Q-10 382 -44 399Q-80 416 -124 416ZM-174 140 -216 68Q-126 42 -87 2Q-48 -38 -48 -74Q-48 -108 -70 -120Q-92 -134 -122 -134Q-154 -134 -188 -123Q-222 -112 -250 -98L-290 -174Q-254 -192 -218 -202Q-182 -210 -150 -210Q-118 -210 -90 -196Q-60 -182 -30 -148Q-10 -126 1 -97Q12 -68 12 -40Q12 22 -32 64Q-76 106 -174 140ZM124 -202Q82 -202 42 -223Q2 -244 -29 -282Q-60 -322 -74 -376L-36 -390Q-16 -334 20 -301Q56 -268 116 -268Q166 -268 199 -298Q232 -330 246 -400L314 -382Q304 -322 277 -282Q250 -242 210 -222Q170 -202 124 -202ZM112 -322Q92 -322 80 -332Q66 -342 66 -370Q66 -396 80 -406Q92 -416 112 -416Q130 -416 142 -406Q156 -396 156 -370Q156 -342 142 -332Q130 -322 112 -322Z";
+/// The Om's ink is 35% as tall as the middle box; its glyph is 833 units tall.
+const OM_SCALE: f64 = 0.35 / 833.0;
 
 pub struct Area {
     /// North Indian: where the area's rasi number (1 = Aries) goes, and the number.
@@ -495,7 +502,12 @@ pub fn drawing(
         Style::North => NORTH_LINES,
         Style::East => EAST_LINES,
     };
-    Drawing { lines, areas }
+    let om = match style {
+        Style::South => Some(OM_SCALE * 240.0),
+        Style::North => None,
+        Style::East => Some(OM_SCALE * 160.0),
+    };
+    Drawing { lines, areas, om }
 }
 
 /// Places area `i`'s `arudhas` on its strip and returns the room left for the rest: clear of them and of the rasi `number`.

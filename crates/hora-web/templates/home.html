@@ -148,6 +148,8 @@
 <svg class="chakra" viewBox="-2 -2 484 484" role="group" aria-labelledby="{{ title_id }}">
 <title id="{{ title_id }}">{{ title }}</title>
 <path d="{{ drawing.lines }}"/>
+{% if let Some(scale) = drawing.om %}<path class="om" aria-hidden="true" transform="translate(240 240) scale({{ scale }})" d="{{ crate::web::chakra::OM }}"/>
+{% endif %}
 {% for area in drawing.areas %}
 {% if let Some((x, y, number)) = area.number %}<text x="{{ x }}" y="{{ y }}" class="mark" aria-hidden="true">{{ number }}</text>
 {% endif %}

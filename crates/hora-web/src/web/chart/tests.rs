@@ -1050,3 +1050,17 @@ async fn an_ephemeris_failure_is_a_generic_500_page() {
     );
     assert!(!page.contains("ephemeris"), "{page}");
 }
+
+/// The Om fills the empty middle box of the South and East Indian chakras, rasi and varga alike; the North Indian has none.
+#[tokio::test]
+async fn the_om_is_drawn_in_the_middle_of_south_and_east_indian_chakras_only() {
+    for (style, oms) in [("south", 2), ("east", 2), ("north", 0)] {
+        let page = body(&format!("/en/chart?{HORAS_CHART}&style={style}")).await;
+        assert_eq!(
+            page.matches(r#"<path class="om" aria-hidden="true""#)
+                .count(),
+            oms,
+            "{style}"
+        );
+    }
+}
