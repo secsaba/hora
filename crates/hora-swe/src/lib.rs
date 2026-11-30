@@ -2206,9 +2206,10 @@ mod tests {
                 ..chart_1.clone()
             });
             // Every 1 h 7 min for ten days: births all round the zodiac.
-            for (place, r, jd) in places.iter().enumerate().flat_map(|(place, r)| {
-                (0..215).map(move |i| (place, r, 2451644.5 + f64::from(i) * 0.0465))
-            }) {
+            for (r, jd) in places
+                .iter()
+                .flat_map(|r| (0..215).map(move |i| (r, 2451644.5 + f64::from(i) * 0.0465)))
+            {
                 // A rasi, and a half-degree part such as D-60's.
                 for size in [30.0, 0.5] {
                     let part = |at| (swe.lagna(r, at).unwrap().longitude / size).floor();
@@ -2216,13 +2217,13 @@ mod tests {
                     let span = swe
                         .lagna_spans(r, jd, &[[from, (from + size) % 360.0]])
                         .unwrap()[0]
-                        .unwrap_or_else(|| panic!("place {place}: {jd} {size}"));
+                        .unwrap_or_else(|| panic!("{} {jd} {size}", r.latitude));
                     assert!(span.start <= jd && jd < span.end, "{jd}: {span:?}");
                     assert_ne!(part(span.start - second), part(jd), "{jd}: {span:?}");
                     assert_eq!(part(span.start + second), part(jd), "{jd}: {span:?}");
                     assert_eq!(part(span.end - second), part(jd), "{jd}: {span:?}");
                     assert_ne!(part(span.end + second), part(jd), "{jd}: {span:?}");
-                    assert!(span.end - span.start < 0.5, "place {place}: {jd}: {span:?}");
+                    assert!(span.end - span.start < 0.5, "{} {jd}: {span:?}", r.latitude);
                 }
             }
         });
