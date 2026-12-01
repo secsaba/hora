@@ -154,7 +154,7 @@ async function open(page) {
   } catch {
     failed.hidden = false;
     // Never wired without the database; shown live, they would do nothing.
-    for (const id of ["export", "import"]) document.getElementById(id).disabled = true;
+    for (const id of ["export", "import", "search", "sort"]) document.getElementById(id).disabled = true;
     return;
   } finally {
     // Shown only now: text typed before the stored notebook is read would be overwritten unsaved.
@@ -201,7 +201,8 @@ async function open(page) {
   }
 
   function counts() {
-    counted(total, book.charts.length);
+    counted(total.firstElementChild, book.charts.length);
+    total.hidden = false;
     if (search.value.trim()) counted(count, book.charts.length, list.children.length);
     else counted(count, book.charts.length);
   }
