@@ -40,6 +40,10 @@ async function read(db) {
 function write(db, book) {
   const transaction = db.transaction("notebook", "readwrite");
   transaction.objectStore("notebook").put(book, "notebook");
+  return committed(transaction);
+}
+
+function committed(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = resolve;
     transaction.onerror = transaction.onabort = () => reject(transaction.error);
@@ -60,10 +64,7 @@ export async function keep(link, label) {
       book.charts.push({ link: stored, label, note: "" });
       store.put(book, "notebook");
     };
-    await new Promise((resolve, reject) => {
-      transaction.oncomplete = resolve;
-      transaction.onerror = transaction.onabort = () => reject(transaction.error);
-    });
+    await committed(transaction);
   } finally {
     // An open connection would block a later version's upgrade in another tab.
     db.close();
