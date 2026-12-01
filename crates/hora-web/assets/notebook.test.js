@@ -1,7 +1,7 @@
 // Run by `cargo test` (the_notebook_script_passes_its_own_tests); not served.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { added, chartLink } from "./notebook.js";
+import { added, chartLink, keep } from "./notebook.js";
 
 const site = "https://hora.example";
 
@@ -44,4 +44,65 @@ test("a chart saved by another tab is added; this page's own edits and deletions
   const stored = { notes: "x", charts: [chart("chart?a=1", "A"), chart("chart?b=2"), chart("chart?c=3"), chart("chart?a=1")] };
   assert.deepEqual(added(base, stored), [chart("chart?c=3"), chart("chart?a=1")]);
   assert.deepEqual(added(base, base), []);
+});
+
+// Just the IndexedDB that keep() uses: one store of records, each request answered on a later turn as a browser does.
+function fakeIndexedDB(records) {
+  const later = (step) => setTimeout(step);
+  const fake = {
+    open() {
+      const request = {};
+      fake.db = {
+        closed: false,
+        close() {
+          this.closed = true;
+        },
+        transaction() {
+          const transaction = {};
+          transaction.objectStore = () => ({
+            get(key) {
+              const got = {};
+              later(() => {
+                got.result = structuredClone(records.get(key));
+                got.onsuccess?.();
+                later(() => transaction.oncomplete?.());
+              });
+              return got;
+            },
+            put(value, key) {
+              records.set(key, structuredClone(value));
+            },
+          });
+          return transaction;
+        },
+      };
+      later(() => {
+        request.result = fake.db;
+        request.onsuccess();
+      });
+      return request;
+    },
+  };
+  return fake;
+}
+
+test("keep stores the chart's link without its language, with its label, after what the notebook holds", async () => {
+  globalThis.location = { origin: site };
+  const records = new Map();
+  const fake = (globalThis.indexedDB = fakeIndexedDB(records));
+  await keep(`${site}/hu/chart?date=2000-04-09`, "first");
+  assert.deepEqual(records.get("notebook"), { notes: "", charts: [{ link: "chart?date=2000-04-09", label: "first", note: "" }] });
+  assert.ok(fake.db.closed);
+  records.set("notebook", { notes: "mine", charts: [{ link: "chart?a=1", label: "a", note: "n" }] });
+  // Issue #321: cast, cast another in place, save: the URL as it is then is the chart kept.
+  await keep(`${site}/en/chart?a=2`, "second");
+  assert.deepEqual(records.get("notebook"), {
+    notes: "mine",
+    charts: [
+      { link: "chart?a=1", label: "a", note: "n" },
+      { link: "chart?a=2", label: "second", note: "" },
+    ],
+  });
+  await assert.rejects(keep(`${site}/en/notebook`, "x"));
+  assert.equal(records.get("notebook").charts.length, 2);
 });
