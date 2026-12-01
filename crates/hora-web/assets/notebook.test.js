@@ -128,9 +128,10 @@ test("an import is rejected whole, with its reason, for any field or link that f
   const book = { version: 1, notes: "", charts: [chart] };
   const refused = (value, reason) => assert.rejects(imported(file(value), site), { message: reason }, JSON.stringify(value));
   await refused({ ...book, version: 2 }, "version");
-  await refused({ ...book, version: "1" }, "version");
-  await refused({ notes: "", charts: [] }, "version");
   for (const value of [
+    { ...book, version: "1" },
+    { notes: "", charts: [] },
+    { name: "x", version: "1.0.0" },
     "not json",
     "null",
     "[]",

@@ -40,6 +40,8 @@ export async function imported(file, origin) {
     throw new Error("invalid");
   }
   if (typeof book !== "object" || book === null || Array.isArray(book)) throw new Error("invalid");
+  // Only a numbered version is a hora notebook; any other JSON (a package.json, say) is not one.
+  if (typeof book.version !== "number") throw new Error("invalid");
   if (book.version !== 1) throw new Error("version");
   const text = (value) => typeof value === "string";
   if (!text(book.notes) || !Array.isArray(book.charts)) throw new Error("invalid");
