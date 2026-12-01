@@ -955,3 +955,15 @@ _Avoid_: LMT, local time
 Clock time set by the true Sun at the birth place, as a sundial shows it: local mean time plus the equation of time, which varies over the year by up to about 16 minutes. Some old records, especially Indian ones, give it.
 _Hungarian_: helyi valódi idő
 _Avoid_: LAT, sundial time
+
+## Notebook
+
+**Notebook**:
+One visitor's private page, kept without a login: free-text notes and a list of saved charts. Only its holder reads or edits it.
+_Hungarian_: jegyzetfüzet
+_Avoid_: Wiki, profile, account
+
+**Saved chart**:
+A chart kept in a notebook as its link, with a label and a note of its own.
+_Hungarian_: mentett chakra
+_Avoid_: Bookmark, stored chart
