@@ -72,6 +72,35 @@ details.birth { margin: 1rem 0 0; }
 #save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.75rem 0 0; }
 #save input { flex: 1 1 14rem; width: auto; }
 
+/* The notebook: with a hundred charts one must be found at a glance, so each is one line until edited (issue #327). */
+.notebook-status { font-size: 0.9rem; color: var(--muted); margin-bottom: 1.5rem; }
+.notebook-status p { margin: 0; }
+.notebook-status .stale { color: var(--graha); }
+.notebook-controls { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.notebook-notes > summary, .excerpt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notebook-notes > summary { font-size: 1.1rem; }
+#notes-first { margin-left: 0.75rem; font-size: 0.9rem; color: var(--muted); }
+.excerpt { min-width: 0; color: var(--muted); font-style: italic; }
+.notebook-find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 1rem 0 0.5rem; }
+.notebook-find > p { margin: 0; }
+.notebook-find > p:first-child { flex: 1 1 16rem; }
+.notebook-kept { font-size: 0.875rem; color: var(--muted); margin-top: 1.5rem; }
+#count { font-size: 0.875rem; color: var(--muted); margin: 0.5rem 0 0.25rem; }
+#charts { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--fg); }
+#charts > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 1rem; align-items: baseline;
+  padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+#charts > li > a { font-size: 1.05rem; text-decoration: none; }
+#charts > li > a:hover { text-decoration: underline; }
+#charts .edit { font-size: 0.85rem; padding: 0.1rem 0.75rem; }
+#charts .born { font-size: 0.9rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#charts .excerpt { display: block; grid-column: 1 / -1; font-size: 0.875rem; }
+#charts .editor { grid-column: 1 / -1; padding-top: 0.5rem; }
+@media (max-width: 34rem) {
+  #charts > li { grid-template-columns: minmax(0, 1fr) auto; }
+  #charts .born { grid-area: 2 / 1; }
+  #charts .excerpt, #charts .editor { grid-row: 3; }
+}
+
 /* Both chakras head every topic, side by side only where each is wide enough to read, their drawings level; the topic follows. */
 .spread { display: grid; column-gap: 2.5rem; }
 .spread h2 { margin-top: 1.5rem; }

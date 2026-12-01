@@ -4,20 +4,47 @@
 <p id="needs-js">{{ self.t("notebook-needs-js") }}</p>
 <div id="notebook" hidden>
 <script type="module" src="/notebook.js"></script>
-<p>{{ self.t("notebook-kept") }}</p>
+<div class="notebook-status">
+{# Outside any form and without a name, so a chosen file never reaches hora; its button opens it. #}
+<p class="notebook-controls"><span id="total" hidden><span></span>, {{ self.t("notebook-browser-only") }}</span>
+<span id="never-exported" class="stale">{{ self.t("notebook-never-exported") }}</span>
+<span id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></span>
+<button type="button" id="export">{{ self.t("notebook-export") }}</button>
+<button type="button" id="import">{{ self.t("notebook-import") }}</button>
+<input id="import-file" type="file" accept=".json,application/json" hidden></p>
+<p id="import-result">
+<span id="import-too-big" class="error" role="alert" hidden>{{ self.t("notebook-import-too-big") }}</span>
+<span id="import-version" class="error" role="alert" hidden>{{ self.t("notebook-import-version") }}</span>
+<span id="import-invalid" class="error" role="alert" hidden>{{ self.t("notebook-import-invalid") }}</span>
+<span id="import-link" class="error" role="alert" hidden>{{ self.t("notebook-import-link") }}</span>
+<span id="import-quota" class="error" role="alert" hidden>{{ self.t("notebook-import-quota") }}</span>
+<span id="imported" role="status" hidden>{{ self.t("notebook-imported") }}</span>
+</p>
+</div>
+<div id="import-warning" hidden>
+<p role="alert">{{ self.t("notebook-import-warning") }} <strong id="import-lost"></strong></p>
+<p><button type="button" id="import-export">{{ self.t("notebook-import-export-first") }}</button>
+<button type="button" id="import-replace">{{ self.t("notebook-import-replace") }}</button>
+<button type="button" id="import-cancel">{{ self.t("notebook-import-cancel") }}</button></p>
+</div>
 <p id="notebook-failed" class="error" role="alert" hidden>{{ self.t("notebook-failed") }}</p>
-<p><label for="notes">{{ self.t("notebook-notes") }}</label>
-<textarea id="notes" rows="8"></textarea></p>
-<h2>{{ self.t("notebook-charts") }}</h2>
-<ul id="charts"></ul>
-<template id="chart">
-<li>
-<p><a>{{ self.t("notebook-open") }}</a></p>
-<p><label>{{ self.t("notebook-label") }} <input class="label" autocomplete="off"></label></p>
-<p><label>{{ self.t("notebook-note") }} <textarea class="note" rows="2"></textarea></label></p>
-<p><button type="button">{{ self.t("notebook-delete") }}</button></p>
-</li>
-</template>
+<details class="notebook-notes">
+<summary><span id="notes-name">{{ self.t("notebook-notes") }}</span> <span id="notes-first"></span></summary>
+<textarea id="notes" rows="8" aria-labelledby="notes-name"></textarea>
+</details>
+<h2 class="sr">{{ self.t("notebook-charts") }}</h2>
+<div class="notebook-find">
+<p><label for="search" class="sr">{{ self.t("notebook-search") }}</label>
+<input id="search" type="search" autocomplete="off" placeholder="{{ self.t("notebook-search") }}"></p>
+<p><label for="sort" class="sr">{{ self.t("notebook-sort") }}</label>
+<select id="sort">
+<option value="name">{{ self.t("notebook-sort-name") }}</option>
+<option value="date">{{ self.t("notebook-sort-date") }}</option>
+<option value="newest">{{ self.t("notebook-sort-newest") }}</option>
+</select></p>
+</div>
+<details id="add">
+<summary>{{ self.t("notebook-add-link") }}</summary>
 {# No field has a name and a dialog form never navigates, so nothing here can reach hora. #}
 <form id="paste" method="dialog">
 <p><label for="link">{{ self.t("notebook-link") }}</label>
@@ -25,26 +52,22 @@
 <span id="link-refused" class="error" role="alert" hidden>{{ self.t("notebook-link-refused") }}</span></p>
 <p><button>{{ self.t("notebook-add") }}</button></p>
 </form>
-<h2>{{ self.t("notebook-file") }}</h2>
-<p id="never-exported">{{ self.t("notebook-never-exported") }}</p>
-<p id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></p>
-<p><button type="button" id="export">{{ self.t("notebook-export") }}</button></p>
-{# Outside any form and without a name, so a chosen file never reaches hora. #}
-<p><label for="import">{{ self.t("notebook-import") }}</label>
-<input id="import" type="file" accept=".json,application/json">
-<span id="import-result">
-<span id="import-too-big" class="error" role="alert" hidden>{{ self.t("notebook-import-too-big") }}</span>
-<span id="import-version" class="error" role="alert" hidden>{{ self.t("notebook-import-version") }}</span>
-<span id="import-invalid" class="error" role="alert" hidden>{{ self.t("notebook-import-invalid") }}</span>
-<span id="import-link" class="error" role="alert" hidden>{{ self.t("notebook-import-link") }}</span>
-<span id="import-quota" class="error" role="alert" hidden>{{ self.t("notebook-import-quota") }}</span>
-<span id="imported" role="status" hidden>{{ self.t("notebook-imported") }}</span>
-</span></p>
-<div id="import-warning" hidden>
-<p role="alert">{{ self.t("notebook-import-warning") }} <strong id="import-lost"></strong></p>
-<p><button type="button" id="import-export">{{ self.t("notebook-import-export-first") }}</button>
-<button type="button" id="import-replace">{{ self.t("notebook-import-replace") }}</button>
-<button type="button" id="import-cancel">{{ self.t("notebook-import-cancel") }}</button></p>
+</details>
+<p id="count" role="status" data-one="{{ self.count_message("notebook-count-one") }}" data-other="{{ self.count_message("notebook-count-other") }}" data-shown-one="{{ self.count_message("notebook-shown-one") }}" data-shown-other="{{ self.count_message("notebook-shown-other") }}"></p>
+<ul id="charts"></ul>
+<template id="chart">
+<li>
+<a>{{ self.t("notebook-unlabelled") }}</a>
+<span class="born"></span>
+<button type="button" class="edit" aria-expanded="false"><span>{{ self.t("notebook-edit") }}</span><span hidden>{{ self.t("notebook-done") }}</span></button>
+<span class="excerpt"></span>
+<div class="editor" hidden>
+<p><label>{{ self.t("notebook-label") }} <input class="label" autocomplete="off"></label></p>
+<p><label>{{ self.t("notebook-note") }} <textarea class="note" rows="3"></textarea></label></p>
+<p><button type="button" class="delete">{{ self.t("notebook-delete") }}</button></p>
 </div>
+</li>
+</template>
+<p class="notebook-kept">{{ self.t("notebook-kept") }}</p>
 </div>
 {% endblock %}

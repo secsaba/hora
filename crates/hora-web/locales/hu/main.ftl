@@ -817,19 +817,33 @@ notebook-charts = Mentett chakrák
 notebook-label = Címke
 notebook-note = Jegyzet
 # A saved chart's link when it has no label.
-notebook-open = A chakra megnyitása
+notebook-unlabelled = Címke nélküli chakra
 notebook-delete = Törlés
+notebook-edit = Szerkesztés
+notebook-done = Kész
+# The page puts in the numbers, and picks -one or -other by $count as the language's plural rules say.
+notebook-count-one = { $count } chakra
+notebook-count-other = { $count } chakra
+notebook-shown-one = { $count } chakrából { $shown } látható
+notebook-shown-other = { $count } chakrából { $shown } látható
+# After the count of charts, as in "12 chakra, csak ebben a böngészőben tárolva."
+notebook-browser-only = csak ebben a böngészőben tárolva
+notebook-search = Chakra keresése címke, jegyzet vagy születési dátum alapján
+notebook-sort = Rendezés
+notebook-sort-name = Név szerint
+notebook-sort-date = Születési dátum szerint
+notebook-sort-newest = A legújabb elöl
+notebook-add-link = Chakra hozzáadása link alapján
 notebook-link = Egy hora chakra linkje
 notebook-add = Hozzáadás
 notebook-link-refused = Ez nem az oldal egy chakrájára mutató link. Egy chakraoldal címét illessze be.
 notebook-save = Mentés a jegyzetfüzetbe
 notebook-saved = Elmentve a jegyzetfüzetbe.
 notebook-unreachable = A jegyzetfüzet nem töltődött be a horáról, így a chakra nincs elmentve. Ellenőrizze a kapcsolatot, és próbálja újra.
-notebook-file = Másolat
-notebook-export = A jegyzetfüzet exportálása
+notebook-export = Exportálás
 notebook-exported = Utoljára exportálva:
 notebook-never-exported = Ebből a böngészőből még nem volt exportálva.
-notebook-import = Jegyzetfüzet importálása
+notebook-import = Importálás…
 notebook-import-warning = Az importálás lecseréli ezt a jegyzetfüzetet, a jegyzeteit is. Elvesző mentett chakrák száma:
 notebook-import-export-first = Előbb exportálás
 notebook-import-replace = A jegyzetfüzet cseréje

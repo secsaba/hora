@@ -337,8 +337,8 @@ async fn the_notebook_says_the_exported_file_is_the_only_lasting_copy() {
                 "Safari does after 7 days without a visit",
                 "the only lasting copy",
                 "Last exported:",
-                "Export the notebook",
-                "Import a notebook",
+                r#"<button type="button" id="export">Export</button>"#,
+                r#"<button type="button" id="import">Import…</button>"#,
                 "Saved charts that would be lost:",
             ],
         ),
@@ -348,9 +348,43 @@ async fn the_notebook_says_the_exported_file_is_the_only_lasting_copy() {
                 "a Safari 7 nap látogatás nélkül törli",
                 "az egyetlen tartós másolat",
                 "Utoljára exportálva:",
-                "A jegyzetfüzet exportálása",
-                "Jegyzetfüzet importálása",
+                r#"<button type="button" id="export">Exportálás</button>"#,
+                r#"<button type="button" id="import">Importálás…</button>"#,
                 "Elvesző mentett chakrák száma:",
+            ],
+        ),
+    ] {
+        let page = body(&format!("/{lang}/notebook")).await;
+        for text in texts {
+            assert!(page.contains(text), "{text}: {page}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_notebook_is_a_register_with_search_sort_and_counts_the_script_fills_in() {
+    // Issue #327: the numbers are the script's; the server ships each plural form with placeholders.
+    for (lang, texts) in [
+        (
+            "en",
+            [
+                r#"data-other="{count} charts""#,
+                r#"data-shown-one="{shown} of {count} chart""#,
+                "Find a chart by its label, note or birth date",
+                r#"<option value="newest">Newest first</option>"#,
+                "<summary>Add a chart by link</summary>",
+                "<a>Unlabelled chart</a>",
+            ],
+        ),
+        (
+            "hu",
+            [
+                r#"data-other="{count} chakra""#,
+                r#"data-shown-one="{count} chakrából {shown} látható""#,
+                "Chakra keresése címke, jegyzet vagy születési dátum alapján",
+                r#"<option value="newest">A legújabb elöl</option>"#,
+                "<summary>Chakra hozzáadása link alapján</summary>",
+                "<a>Címke nélküli chakra</a>",
             ],
         ),
     ] {
