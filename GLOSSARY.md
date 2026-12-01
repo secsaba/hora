@@ -167,6 +167,11 @@ _Hungarian gloss_: aszcendens
 _Gloss_: ascendant ("Asc" in a North Indian chart)
 _Avoid_: Rising sign
 
+**Lagna span**:
+The stretch of time during which the lagna stays in one rasi of a chakra; in a varga chakra, its rasi in that varga.
+_Hungarian_: lagna-szakasz
+_Avoid_: ascendent idősáv
+
 **Special lagna**:
 A mathematical point other than the lagna used as a lagna, such as the hora lagna.
 _Hungarian_: különleges lagna

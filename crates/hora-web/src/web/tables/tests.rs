@@ -696,7 +696,7 @@ async fn each_bhava_arudha_is_drawn_once_in_each_chakra_in_its_tables_rasi() {
         let chart = hora_chart::chart(&sky_of(CHART_3).await);
         for (chakra, d) in [
             (drawn(&page), Varga::RasiChart),
-            (section(&page, "varga"), Varga::Dasamsa),
+            (section(&page, "varga").to_owned(), Varga::Dasamsa),
         ] {
             let arudhas = chart.in_varga(d).bhava_arudhas();
             for (n, rasi) in arudhas.into_iter().enumerate() {
@@ -728,7 +728,7 @@ async fn each_bhava_arudha_is_drawn_once_in_each_chakra_in_its_tables_rasi() {
             // Graha arudhas are not drawn.
             assert!(!chakra.contains("arudha-graha"), "{chakra}");
         }
-        for chakra in [drawn(&page), section(&page, "varga")] {
+        for chakra in [drawn(&page), section(&page, "varga").to_owned()] {
             assert!(
                 chakra.contains(r#"<tspan class="arudha-lagna">AL</tspan></text>"#),
                 "{chakra}"

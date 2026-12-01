@@ -817,6 +817,11 @@ varga-full = { $name } (D-{ $parts })
 # The link row's name: one link per varga chakra.
 varga-chakras = Varga chakras
 varga-legend = La is the lagna. R marks a retrograde graha. The varga chakra shows rasis only, with no degrees.
+# The arrows under each chakra to the chart at the lagna's neighbouring spans.
+lagna-span-previous = Previous lagna rasi
+lagna-span-next = Next lagna rasi
+# Appended to a chakra's legend when its lagna span shows below it.
+chakra-legend-span = The times below it bound the lagna span: the first and last second the lagna is in this rasi; the arrows step to the span before and after.
 vargas = Vargas
 varga = Varga
 amsabala = Amsabala

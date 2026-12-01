@@ -132,13 +132,12 @@ fn first_second(jd: f64) -> f64 {
 /// A clock Julian day's time of day, truncated to the second like `dms`.
 pub(crate) fn hms(jd: f64) -> String {
     // A Julian day starts at noon; just under midnight, the product can round up to 86400.
-    let seconds = (((jd + 0.5).rem_euclid(1.0) * 86400.0) as u32).min(86399);
-    format!(
-        "{:02}:{:02}:{:02}",
-        seconds / 3600,
-        seconds % 3600 / 60,
-        seconds % 60
-    )
+    seconds_hms((((jd + 0.5).rem_euclid(1.0) * 86400.0) as i64).min(86399))
+}
+
+/// Seconds since midnight, 0 to 86399, as `HH:MM:SS`.
+pub(crate) fn seconds_hms(s: i64) -> String {
+    format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 #[cfg(test)]

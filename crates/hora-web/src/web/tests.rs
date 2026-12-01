@@ -846,10 +846,14 @@ pub(crate) fn with(fields: &[(&str, &str)]) -> String {
         .join("&")
 }
 
-/// The drawn chart and its legend.
-pub(crate) fn drawn(page: &str) -> &str {
+/// The drawn chart and its legend, without the lagna span's bar, whose links echo the query.
+pub(crate) fn drawn(page: &str) -> String {
     let start = page.find("<figure>").expect(page);
-    &page[start..start + page[start..].find("</figure>").unwrap()]
+    let figure = &page[start..start + page[start..].find("</figure>").unwrap()];
+    match figure.split_once(r#"<p class="lagna-span">"#) {
+        Some((drawing, bar)) => format!("{drawing}{}", &bar[bar.find("</p>").unwrap() + 4..]),
+        None => figure.to_owned(),
+    }
 }
 
 /// The request and display choices the page reads from `query`, a test query whose only escapes are `:` and `+`.
