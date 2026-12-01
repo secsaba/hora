@@ -296,8 +296,17 @@ async function open(page) {
       (document.getElementById(`import-${error.message}`) ?? document.getElementById("import-invalid")).hidden = false;
       return;
     }
-    if (!book.notes && !book.charts.length) return replace();
-    document.getElementById("import-lost").textContent = book.charts.length;
+    // What the import replaces is the stored notebook too: another tab may have saved charts this page has not read.
+    let stored;
+    try {
+      stored = await read(db);
+    } catch {
+      failed.hidden = false;
+      return;
+    }
+    const lost = book.charts.length + added(base, stored).length;
+    if (!lost && !book.notes && !stored.notes) return replace();
+    document.getElementById("import-lost").textContent = lost;
     warning.hidden = false;
     document.getElementById("import-export").focus();
   });
