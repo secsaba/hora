@@ -48,7 +48,7 @@ test("a chart's birth date and time are read from its link, as the chart page sh
 
 test("a search finds a chart by part of its label, note or birth date, whatever the case or accents", () => {
   const chart = { link: "chart?date=1984-05-12&time=14:30", label: "Kovács Dániel", note: "Moon in Rohini.\nSister of Anna." };
-  for (const query of ["", "  ", "kovács", "KOVACS", "daniel", "rohini", "sister of", "1984-05", "05-12", " 1984 "]) {
+  for (const query of ["", "  ", "kovács", "KOVACS", "daniel", "rohini", "sister of", "1984-05", "05-12", " 1984 ", "1984-05-12 · 14:30", "1984-05-12 14:30", "12 14:3"]) {
     assert.ok(found(chart, query, "hu"), query);
   }
   for (const query of ["anna kovács", "1985", "chart", "date="]) {

@@ -29,8 +29,9 @@ export function born(link) {
   return [query.get("date"), query.get("time")].filter(Boolean).join(" · ");
 }
 
-// Accents folded, so "kovacs" finds "Kovács".
-const folded = (text, lang) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase(lang);
+// Accents folded, so "kovacs" finds "Kovács"; a "·" as a space, so "1984-05-12 14:30" finds the date shown with one.
+const folded = (text, lang) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ *· */g, " ").toLocaleLowerCase(lang);
 
 /** Whether a search finds the chart: its query is part of the label, the note or the birth date as shown. */
 export function found(chart, query, lang) {
