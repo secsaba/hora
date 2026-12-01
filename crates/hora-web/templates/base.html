@@ -35,8 +35,8 @@ h2 { font-size: 1.5rem; margin: 2.5rem 0 0.75rem; }
 h2 a, h1 a { color: inherit; text-decoration-color: var(--rule); }
 p, li { text-wrap: pretty; }
 
-/* The header holds the site's name and two quiet links. */
-header { display: flex; align-items: baseline; gap: 1.5rem; padding: 1.25rem 0; border-bottom: 1px solid var(--rule); }
+/* The header holds the site's name and quiet links, which wrap below it on a narrow phone. */
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; padding: 1.25rem 0; border-bottom: 1px solid var(--rule); }
 header a { text-decoration: none; color: var(--muted); }
 header a:first-child { margin-right: auto; color: var(--fg); font-size: 1.35rem; font-style: italic; }
 header a:hover { color: var(--link); }
