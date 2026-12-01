@@ -38,6 +38,12 @@ export function found(chart, query, lang) {
   return folded([chart.label, chart.note, born(chart.link)].join("\n"), lang).includes(folded(query.trim(), lang));
 }
 
+/** The chart in `to` that is `chart` of `from`, read anew: the same copy of its link, since a link may be saved twice; null if gone. */
+export function counterpart(chart, from, to) {
+  const copy = from.filter((other) => other.link === chart.link).indexOf(chart);
+  return to.filter((other) => other.link === chart.link)[copy] ?? null;
+}
+
 const importLimit = 16 * 1024 * 1024;
 
 /** The notebook as the `hora-notebook.json` file export downloads, which import takes back. */
@@ -270,7 +276,11 @@ async function open(page) {
       save();
     });
     button.addEventListener("click", () => {
-      if (editing !== chart) return edit(chart);
+      if (editing !== chart) {
+        edit(chart);
+        label.focus();
+        return;
+      }
       edit(null);
       // Sorted again only now, so a row never moves while its label is typed.
       draw();
@@ -298,9 +308,7 @@ async function open(page) {
     rows.get(editing)?.toggle(false);
     editing = chart;
     if (!chart) return;
-    const { toggle, label } = rows.get(chart);
-    toggle(true);
-    label.focus();
+    rows.get(chart).toggle(true);
   }
 
   // The chart being edited stays shown, whatever the search: added by link, it matches nothing yet.
@@ -312,13 +320,15 @@ async function open(page) {
     counts();
   }
 
-  // The warning's count of charts to lose is stale once the notebook is redrawn; its charts are new objects.
-  function fill() {
+  // The warning's count of charts to lose is stale once the notebook is redrawn; its charts are new objects, of which
+  // `reopen`, if given, stays open.
+  function fill(reopen = null) {
     notes.value = book.notes;
     notesFirst.textContent = firstLine(book.notes);
     rows = new Map();
     editing = null;
     book.charts.forEach(show);
+    edit(reopen);
     draw();
     warning.hidden = true;
   }
@@ -353,7 +363,7 @@ async function open(page) {
     fold.open = false;
     edit(chart);
     draw();
-    // Moved by draw(), the label lost focus.
+    // Focused after draw(), which would take focus from it.
     rows.get(chart).label.focus();
     save();
   });
@@ -479,9 +489,17 @@ async function open(page) {
       const latest = await read(db);
       // An edit made while reading is newer than what the read returned.
       if (edits !== before || JSON.stringify(latest) === JSON.stringify(book)) return;
+      // Redrawn, the row being edited stays open, with the caret where it was if it was there.
+      const open = editing && counterpart(editing, book.charts, latest.charts);
+      const field = editing && rows.get(editing).item.contains(document.activeElement) ? document.activeElement : null;
       book = latest;
       base = structuredClone(latest);
-      fill();
+      fill(open);
+      if (!field) return;
+      if (!open) return search.focus();
+      const again = rows.get(open).item.querySelector(`.${field.classList[0]}`);
+      again.focus();
+      if (typeof field.selectionStart === "number") again.setSelectionRange(field.selectionStart, field.selectionEnd);
     } catch {
       failed.hidden = false;
     }

@@ -1,7 +1,7 @@
 // Run by `cargo test` (the_notebook_script_passes_its_own_tests); not served.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { added, born, chartLink, found, exportFile, imported, keep } from "./notebook.js";
+import { added, born, chartLink, counterpart, found, exportFile, imported, keep } from "./notebook.js";
 
 const site = "https://hora.example";
 
@@ -54,6 +54,17 @@ test("a search finds a chart by part of its label, note or birth date, whatever 
   for (const query of ["anna kovács", "1985", "chart", "date="]) {
     assert.ok(!found(chart, query, "hu"), query);
   }
+});
+
+test("the chart being edited is found again in a notebook read anew, by its link and which copy of it", () => {
+  const chart = (link, label = "") => ({ link, label, note: "" });
+  const was = [chart("chart?a=1"), chart("chart?b=2", "first"), chart("chart?b=2", "second")];
+  // Another tab relabelled the second copy and added a chart before it.
+  const now = [chart("chart?c=3"), chart("chart?a=1"), chart("chart?b=2", "first"), chart("chart?b=2", "renamed")];
+  assert.equal(counterpart(was[2], was, now), now[3]);
+  assert.equal(counterpart(was[0], was, now), now[1]);
+  // Deleted there: nothing to keep open.
+  assert.equal(counterpart(was[2], was, now.slice(0, 3)), null);
 });
 
 test("a chart saved by another tab is added; this page's own edits and deletions are not undone", () => {
