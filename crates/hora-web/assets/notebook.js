@@ -132,7 +132,7 @@ async function open(page) {
   });
 
   // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.
-  document.addEventListener("visibilitychange", async () => {
+  async function reload() {
     // After a failed write the shown notebook is the only copy of the latest edits.
     if (document.visibilityState !== "visible" || !failed.hidden) return;
     try {
@@ -143,5 +143,8 @@ async function open(page) {
     } catch {
       failed.hidden = false;
     }
-  });
+  }
+  document.addEventListener("visibilitychange", reload);
+  // Two windows side by side both stay visible, so only focus says the other one may have written.
+  addEventListener("focus", reload);
 }
