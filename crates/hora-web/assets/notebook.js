@@ -23,6 +23,36 @@ export function added(base, stored) {
   });
 }
 
+/** The notebook as the `hora-notebook.json` file export downloads. */
+export function exportFile(book) {
+  return new Blob([JSON.stringify({ version: 1, notes: book.notes, charts: book.charts }, null, 2)], {
+    type: "application/json",
+  });
+}
+
+/** A notebook rebuilt from an exported file, which is untrusted; rejects with the reason the page shows. */
+export async function imported(file, origin) {
+  if (file.size > 1024 * 1024) throw new Error("too-big");
+  let book;
+  try {
+    book = JSON.parse(await file.text());
+  } catch {
+    throw new Error("invalid");
+  }
+  if (typeof book !== "object" || book === null || Array.isArray(book)) throw new Error("invalid");
+  if (book.version !== 1) throw new Error("version");
+  const text = (value) => typeof value === "string";
+  if (!text(book.notes) || !Array.isArray(book.charts)) throw new Error("invalid");
+  // Built afresh from the checked fields only, so nothing else in the file is stored.
+  const charts = book.charts.map((chart) => {
+    if (!text(chart?.link) || !text(chart.label) || !text(chart.note)) throw new Error("invalid");
+    const link = chartLink(chart.link, origin);
+    if (!link) throw new Error("link");
+    return { link, label: chart.label, note: chart.note };
+  });
+  return { notes: book.notes, charts };
+}
+
 // Imported by the tests under node, where there is no page.
 const page = globalThis.document?.getElementById("notebook");
 if (page) open(page);
@@ -203,6 +233,89 @@ async function open(page) {
     list.append(item);
     item.querySelector(".label").focus();
     save();
+  });
+
+  const exported = document.getElementById("exported");
+  const results = document.getElementById("import-result").children;
+  const importer = document.getElementById("import");
+  const warning = document.getElementById("import-warning");
+  let incoming;
+
+  // Kept under its own key, so it is never exported, merged or compared with the notebook.
+  function showExported(time) {
+    if (!time) return;
+    const when = new Date(time);
+    const at = exported.querySelector("time");
+    at.dateTime = when.toISOString();
+    at.textContent = when.toLocaleString(document.documentElement.lang, { dateStyle: "long", timeStyle: "short" });
+    exported.hidden = false;
+    document.getElementById("never-exported").hidden = true;
+  }
+  showExported(await done(db.transaction("notebook").objectStore("notebook").get("exported")).catch(() => null));
+
+  function exportNow() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(exportFile(book));
+    a.download = "hora-notebook.json";
+    a.click();
+    // Revoked at once, some browsers would cancel the download.
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    const now = Date.now();
+    showExported(now);
+    Promise.resolve()
+      .then(() => {
+        const transaction = db.transaction("notebook", "readwrite");
+        transaction.objectStore("notebook").put(now, "exported");
+        return committed(transaction);
+      })
+      .catch(() => (failed.hidden = false));
+  }
+  document.getElementById("export").addEventListener("click", exportNow);
+
+  importer.addEventListener("change", async () => {
+    const file = importer.files[0];
+    // Cleared, so choosing the same file again (after a fix, say) is a change too.
+    importer.value = "";
+    for (const result of results) result.hidden = true;
+    warning.hidden = true;
+    if (!file) return;
+    try {
+      incoming = await imported(file, location.origin);
+    } catch (error) {
+      (document.getElementById(`import-${error.message}`) ?? document.getElementById("import-invalid")).hidden = false;
+      return;
+    }
+    if (!book.notes && !book.charts.length) return replace();
+    document.getElementById("import-lost").textContent = book.charts.length;
+    warning.hidden = false;
+    document.getElementById("import-export").focus();
+  });
+
+  // A plain replace, not save(): its merge would bring back every stored chart the file does not hold.
+  async function replace() {
+    const next = incoming;
+    warning.hidden = true;
+    edits++;
+    try {
+      await Promise.resolve().then(() => update(db, () => next));
+    } catch (error) {
+      document.getElementById(error?.name === "QuotaExceededError" ? "import-quota" : "notebook-failed").hidden = false;
+      return;
+    }
+    book = next;
+    base = structuredClone(next);
+    fill();
+    failed.hidden = true;
+    document.getElementById("imported").hidden = false;
+  }
+  document.getElementById("import-export").addEventListener("click", () => {
+    exportNow();
+    document.getElementById("import-replace").focus();
+  });
+  document.getElementById("import-replace").addEventListener("click", replace);
+  document.getElementById("import-cancel").addEventListener("click", () => {
+    warning.hidden = true;
+    importer.focus();
   });
 
   // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.

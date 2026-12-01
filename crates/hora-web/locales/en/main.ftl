@@ -807,6 +807,7 @@ privacy-stored = hora stores nothing about you: no accounts, no cookies, and no 
 privacy-cloudflare = Every request passes through Cloudflare, which carries the site's traffic, so Cloudflare sees it, including the birth details in a chakra's address.
 privacy-logs = When a chakra cannot be calculated or shown, the error log records its address, birth details included, so the failure can be reproduced. The log keeps it only until newer entries overwrite it.
 privacy-notebook = The notebook stays in your browser and is never sent to hora. A saved chart, once opened, is an ordinary chart address, which reaches hora like any other.
+privacy-notebook-file = An exported notebook file holds the birth details of every saved chart; where it goes, and who can read it there, is up to you.
 
 ## The disclaimer page
 disclaimer = Disclaimer
@@ -815,7 +816,7 @@ disclaimer-text = hora is for study and reflection, not medical, legal, financia
 ## The notebook (ADR 0019)
 notebook = Notebook
 notebook-needs-js = The notebook needs JavaScript: it is kept in this browser, which only a script can reach.
-notebook-kept = Your notebook is kept in this browser only and is never sent to hora. If the browser clears this site's storage, the notebook is lost and cannot be recovered.
+notebook-kept = Your notebook is kept in this browser only and is never sent to hora. Browsers may clear a site's storage (Safari does after 7 days without a visit), and the notebook is then lost, so the file you export is the only lasting copy.
 notebook-failed = This browser does not let the notebook be stored (a private window, say, or full storage), so changes are not kept.
 notebook-notes = Notes
 notebook-charts = Saved charts
@@ -830,6 +831,23 @@ notebook-link-refused = That is not a link to a chart on this site. Paste the ad
 notebook-save = Save to notebook
 notebook-saved = Saved to the notebook.
 notebook-unreachable = The notebook could not be loaded from hora, so the chart is not saved. Check the connection and try again.
+notebook-file = Keep a copy
+notebook-export = Export the notebook
+# Followed by the date and time of the last export.
+notebook-exported = Last exported:
+notebook-never-exported = Not yet exported from this browser.
+notebook-import = Import a notebook
+# Followed by a number; worded so that the number needs no plural.
+notebook-import-warning = Importing replaces this notebook, its notes included. Saved charts that would be lost:
+notebook-import-export-first = Export first
+notebook-import-replace = Replace the notebook
+notebook-import-cancel = Cancel
+notebook-imported = Notebook imported.
+notebook-import-too-big = That file is over 1 MB, too large for a hora notebook. Nothing was imported.
+notebook-import-version = That notebook comes from a version of hora this one cannot read. Nothing was imported.
+notebook-import-invalid = That file is not a hora notebook. Nothing was imported.
+notebook-import-link = That notebook holds a link that is not to a chart on this site. Nothing was imported.
+notebook-import-quota = This browser's storage is full, so the notebook could not be imported.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".

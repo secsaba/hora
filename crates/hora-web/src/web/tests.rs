@@ -328,6 +328,40 @@ async fn the_notebook_says_it_needs_javascript_and_ships_its_content_hidden() {
 }
 
 #[tokio::test]
+async fn the_notebook_says_the_exported_file_is_the_only_lasting_copy() {
+    // Issue #322: browsers may clear site storage, so the page says so and when the notebook was last exported.
+    for (lang, texts) in [
+        (
+            "en",
+            [
+                "Safari does after 7 days without a visit",
+                "the only lasting copy",
+                "Last exported:",
+                "Export the notebook",
+                "Import a notebook",
+                "Saved charts that would be lost:",
+            ],
+        ),
+        (
+            "hu",
+            [
+                "a Safari 7 nap látogatás nélkül törli",
+                "az egyetlen tartós másolat",
+                "Utoljára exportálva:",
+                "A jegyzetfüzet exportálása",
+                "Jegyzetfüzet importálása",
+                "Elvesző mentett chakrák száma:",
+            ],
+        ),
+    ] {
+        let page = body(&format!("/{lang}/notebook")).await;
+        for text in texts {
+            assert!(page.contains(text), "{text}: {page}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_chart_ships_its_save_form_hidden_with_the_birth_data_as_its_label() {
     // Issue #321: no name field joins the chart form, so a label never lands in a chart URL.
     for (lang, button) in [
@@ -390,6 +424,11 @@ async fn the_privacy_page_says_the_notebook_stays_in_the_browser() {
     for (lang, text) in [
         ("en", "never sent to hora"),
         ("hu", "soha nem jut el a horához"),
+        ("en", "An exported notebook file holds the birth details"),
+        (
+            "hu",
+            "Az exportált jegyzetfüzetfájl minden mentett chakra születési adatait",
+        ),
     ] {
         let privacy = body(&format!("/{lang}/privacy")).await;
         assert!(privacy.contains(text), "{privacy}");

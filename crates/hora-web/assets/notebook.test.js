@@ -1,7 +1,7 @@
 // Run by `cargo test` (the_notebook_script_passes_its_own_tests); not served.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { added, chartLink, keep } from "./notebook.js";
+import { added, chartLink, exportFile, imported, keep } from "./notebook.js";
 
 const site = "https://hora.example";
 
@@ -105,4 +105,53 @@ test("keep stores the chart's link without its language, with its label, after w
   });
   await assert.rejects(keep(`${site}/en/notebook`, "x"));
   assert.equal(records.get("notebook").charts.length, 2);
+});
+
+test("an exported notebook imports as it was, a note holding HTML included", async () => {
+  const book = {
+    notes: "<b>mine</b>",
+    charts: [
+      { link: "chart?a=1", label: "a", note: "<script>alert(1)</script>" },
+      { link: "chart?a=1", label: "", note: "" },
+    ],
+  };
+  const file = exportFile(book);
+  assert.equal(file.type, "application/json");
+  assert.deepEqual(JSON.parse(await file.text()), { version: 1, ...book });
+  assert.deepEqual(await imported(file, site), book);
+  assert.deepEqual(await imported(exportFile({ notes: "", charts: [] }), site), { notes: "", charts: [] });
+});
+
+test("an import is rejected whole, with its reason, for any field or link that fails the checks", async () => {
+  const file = (value) => new Blob([typeof value === "string" ? value : JSON.stringify(value)]);
+  const chart = { link: "chart?a=1", label: "", note: "" };
+  const book = { version: 1, notes: "", charts: [chart] };
+  const refused = (value, reason) => assert.rejects(imported(file(value), site), { message: reason }, JSON.stringify(value));
+  await refused({ ...book, version: 2 }, "version");
+  await refused({ ...book, version: "1" }, "version");
+  await refused({ notes: "", charts: [] }, "version");
+  for (const value of [
+    "not json",
+    "null",
+    "[]",
+    { ...book, notes: undefined },
+    { ...book, notes: 1 },
+    { ...book, charts: undefined },
+    { ...book, charts: {} },
+    { ...book, charts: [null] },
+    { ...book, charts: [{ ...chart, label: undefined }] },
+    { ...book, charts: [{ ...chart, note: null }] },
+    { ...book, charts: [{ ...chart, link: 1 }] },
+  ]) {
+    await refused(value, "invalid");
+  }
+  for (const link of ["https://evil.example/en/chart?a=1", "/en/kb/rasi?a=1", "chart", "javascript:alert(1)"]) {
+    await refused({ ...book, charts: [chart, { ...chart, link }] }, "link");
+  }
+  // Over 1 MB is refused before it is read.
+  const big = new Blob(["x".repeat(1024 * 1024 + 1)]);
+  big.text = () => assert.fail("read");
+  await assert.rejects(imported(big, site), { message: "too-big" });
+  const padded = JSON.stringify({ ...book, notes: "x".repeat(1024 * 1024 - 100) });
+  assert.equal((await imported(file(padded), site)).notes.length, 1024 * 1024 - 100);
 });
