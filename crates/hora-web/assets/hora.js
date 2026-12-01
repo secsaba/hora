@@ -13,12 +13,15 @@ function reveal() {
 }
 reveal();
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-let pending, typing, choosing, searching;
+let pending, typing, choosing, searching, saving;
 
 document.addEventListener("submit", async (event) => {
   const form = event.target;
   if (form.id === "save") {
     event.preventDefault();
+    // A double click would save the chart twice.
+    if (saving) return;
+    saving = true;
     const saved = document.getElementById("saved");
     const failed = document.getElementById("save-failed");
     saved.hidden = failed.hidden = true;
@@ -29,6 +32,8 @@ document.addEventListener("submit", async (event) => {
       saved.hidden = false;
     } catch {
       failed.hidden = false;
+    } finally {
+      saving = false;
     }
     return;
   }
