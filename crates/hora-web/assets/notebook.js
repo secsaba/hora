@@ -47,7 +47,6 @@ function write(db, book) {
 
 async function open(page) {
   document.getElementById("needs-js").remove();
-  page.hidden = false;
   const failed = document.getElementById("notebook-failed");
   const notes = document.getElementById("notes");
   const list = document.getElementById("charts");
@@ -63,6 +62,9 @@ async function open(page) {
   } catch {
     failed.hidden = false;
     return;
+  } finally {
+    // Shown only now: text typed before the stored notebook is read would be overwritten unsaved.
+    page.hidden = false;
   }
   let edits = 0;
   function save() {
