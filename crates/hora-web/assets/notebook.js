@@ -23,6 +23,40 @@ export function added(base, stored) {
   });
 }
 
+const importLimit = 16 * 1024 * 1024;
+
+/** The notebook as the `hora-notebook.json` file export downloads, which import takes back. */
+export function exportFile(book, origin) {
+  // Unindented, so a notebook imported up to the limit exports within it; a link import refuses would refuse the file.
+  const charts = book.charts.filter((chart) => chartLink(chart.link, origin));
+  return new Blob([JSON.stringify({ version: 1, notes: book.notes, charts })], { type: "application/json" });
+}
+
+/** A notebook rebuilt from an exported file, which is untrusted; rejects with the reason the page shows. */
+export async function imported(file, origin) {
+  if (file.size > importLimit) throw new Error("too-big");
+  let book;
+  try {
+    book = JSON.parse(await file.text());
+  } catch {
+    throw new Error("invalid");
+  }
+  if (typeof book !== "object" || book === null || Array.isArray(book)) throw new Error("invalid");
+  // Only a numbered version is a hora notebook; any other JSON (a package.json, say) is not one.
+  if (typeof book.version !== "number") throw new Error("invalid");
+  if (book.version !== 1) throw new Error("version");
+  const text = (value) => typeof value === "string";
+  if (!text(book.notes) || !Array.isArray(book.charts)) throw new Error("invalid");
+  // Built afresh from the checked fields only, so nothing else in the file is stored.
+  const charts = book.charts.map((chart) => {
+    if (!text(chart?.link) || !text(chart.label) || !text(chart.note)) throw new Error("invalid");
+    const link = chartLink(chart.link, origin);
+    if (!link) throw new Error("link");
+    return { link, label: chart.label, note: chart.note };
+  });
+  return { notes: book.notes, charts };
+}
+
 // Imported by the tests under node, where there is no page.
 const page = globalThis.document?.getElementById("notebook");
 if (page) open(page);
@@ -104,6 +138,8 @@ async function open(page) {
     book = await read(db);
   } catch {
     failed.hidden = false;
+    // Never wired without the database; shown live, they would do nothing.
+    for (const id of ["export", "import"]) document.getElementById(id).disabled = true;
     return;
   } finally {
     // Shown only now: text typed before the stored notebook is read would be overwritten unsaved.
@@ -136,6 +172,7 @@ async function open(page) {
   }
 
   let rows = 0;
+  const warning = document.getElementById("import-warning");
 
   // Text goes in as text and values only, never as HTML: a note or label is untrusted.
   function show(chart) {
@@ -167,14 +204,18 @@ async function open(page) {
       const at = book.charts.indexOf(chart);
       if (at >= 0) book.charts.splice(at, 1);
       item.remove();
+      // Its count of charts to lose is stale now.
+      warning.hidden = true;
       save();
     });
     return item;
   }
 
+  // The warning's count of charts to lose is stale once the notebook is redrawn.
   function fill() {
     notes.value = book.notes;
     list.replaceChildren(...book.charts.map(show));
+    warning.hidden = true;
   }
   fill();
 
@@ -199,10 +240,119 @@ async function open(page) {
     link.value = "";
     const chart = { link: stored, label: "", note: "" };
     book.charts.push(chart);
+    warning.hidden = true;
     const item = show(chart);
     list.append(item);
     item.querySelector(".label").focus();
     save();
+  });
+
+  const exported = document.getElementById("exported");
+  const results = document.getElementById("import-result").children;
+  const importer = document.getElementById("import");
+  let incoming;
+
+  // Kept under its own key, so it is never exported, merged or compared with the notebook.
+  function showExported(time) {
+    if (!time) return;
+    const when = new Date(time);
+    const at = exported.querySelector("time");
+    at.dateTime = when.toISOString();
+    at.textContent = when.toLocaleString(document.documentElement.lang, { dateStyle: "long", timeStyle: "short" });
+    exported.hidden = false;
+    document.getElementById("never-exported").hidden = true;
+  }
+
+  function exportNow() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(exportFile(book, location.origin));
+    a.download = "hora-notebook.json";
+    a.click();
+    // Revoked at once, some browsers would cancel the download.
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    // shortcut: a page cannot see a cancelled save dialog, so this is when export was asked for; no upgrade path exists.
+    const now = Date.now();
+    showExported(now);
+    Promise.resolve()
+      .then(() => {
+        const transaction = db.transaction("notebook", "readwrite");
+        transaction.objectStore("notebook").put(now, "exported");
+        return committed(transaction);
+      })
+      // Only the time is lost, not the notebook: notebook-failed would wrongly stop reload().
+      .catch(() => {});
+  }
+  document.getElementById("export").addEventListener("click", exportNow);
+
+  importer.addEventListener("change", async () => {
+    const file = importer.files[0];
+    // Cleared, so choosing the same file again (after a fix, say) is a change too.
+    importer.value = "";
+    for (const result of results) result.hidden = true;
+    importer.removeAttribute("aria-invalid");
+    importer.removeAttribute("aria-describedby");
+    warning.hidden = true;
+    if (!file) return;
+    try {
+      incoming = await imported(file, location.origin);
+    } catch (error) {
+      refuse(document.getElementById(`import-${error.message}`) ?? document.getElementById("import-invalid"));
+      return;
+    }
+    // What the import replaces is the stored notebook too: another tab may have saved charts this page has not read.
+    let stored;
+    try {
+      stored = await read(db);
+    } catch {
+      failed.hidden = false;
+      return;
+    }
+    const lost = book.charts.length + added(base, stored).length;
+    if (!lost && !book.notes && !stored.notes) return replace();
+    document.getElementById("import-lost").textContent = lost;
+    warning.hidden = false;
+    document.getElementById("import-export").focus();
+  });
+
+  // Described by the refusal only while it shows, as the pasted link is.
+  function refuse(reason) {
+    reason.hidden = false;
+    importer.setAttribute("aria-invalid", "true");
+    importer.setAttribute("aria-describedby", reason.id);
+  }
+
+  // A plain replace, not save(): its merge would bring back every stored chart the file does not hold.
+  async function replace() {
+    const next = incoming;
+    warning.hidden = true;
+    edits++;
+    // An edit made during the write would be merged into the import, and the old notebook stored with it.
+    page.inert = true;
+    try {
+      await Promise.resolve().then(() => update(db, () => next));
+    } catch (error) {
+      if (error?.name === "QuotaExceededError") refuse(document.getElementById("import-quota"));
+      else failed.hidden = false;
+      return;
+    } finally {
+      page.inert = false;
+      // The warning's buttons are hidden now; left there, focus falls to the top of the page.
+      importer.focus();
+    }
+    book = next;
+    base = structuredClone(next);
+    fill();
+    failed.hidden = true;
+    document.getElementById("imported").hidden = false;
+  }
+  document.getElementById("import-export").addEventListener("click", () => {
+    exportNow();
+    document.getElementById("import-replace").focus();
+  });
+  document.getElementById("import-replace").addEventListener("click", replace);
+  document.getElementById("import-cancel").addEventListener("click", () => {
+    warning.hidden = true;
+    importer.focus();
   });
 
   // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.
@@ -224,4 +374,11 @@ async function open(page) {
   document.addEventListener("visibilitychange", reload);
   // Two windows side by side both stay visible, so only focus says the other one may have written.
   addEventListener("focus", reload);
+
+  // Read last, so every control is wired meanwhile; a connection closed by another tab's upgrade throws at once.
+  const time = await Promise.resolve()
+    .then(() => done(db.transaction("notebook").objectStore("notebook").get("exported")))
+    .catch(() => null);
+  // An export made while reading is newer.
+  if (exported.hidden) showExported(time);
 }

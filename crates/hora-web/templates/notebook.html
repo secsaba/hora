@@ -25,5 +25,26 @@
 <span id="link-refused" class="error" role="alert" hidden>{{ self.t("notebook-link-refused") }}</span></p>
 <p><button>{{ self.t("notebook-add") }}</button></p>
 </form>
+<h2>{{ self.t("notebook-file") }}</h2>
+<p id="never-exported">{{ self.t("notebook-never-exported") }}</p>
+<p id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></p>
+<p><button type="button" id="export">{{ self.t("notebook-export") }}</button></p>
+{# Outside any form and without a name, so a chosen file never reaches hora. #}
+<p><label for="import">{{ self.t("notebook-import") }}</label>
+<input id="import" type="file" accept=".json,application/json">
+<span id="import-result">
+<span id="import-too-big" class="error" role="alert" hidden>{{ self.t("notebook-import-too-big") }}</span>
+<span id="import-version" class="error" role="alert" hidden>{{ self.t("notebook-import-version") }}</span>
+<span id="import-invalid" class="error" role="alert" hidden>{{ self.t("notebook-import-invalid") }}</span>
+<span id="import-link" class="error" role="alert" hidden>{{ self.t("notebook-import-link") }}</span>
+<span id="import-quota" class="error" role="alert" hidden>{{ self.t("notebook-import-quota") }}</span>
+<span id="imported" role="status" hidden>{{ self.t("notebook-imported") }}</span>
+</span></p>
+<div id="import-warning" hidden>
+<p role="alert">{{ self.t("notebook-import-warning") }} <strong id="import-lost"></strong></p>
+<p><button type="button" id="import-export">{{ self.t("notebook-import-export-first") }}</button>
+<button type="button" id="import-replace">{{ self.t("notebook-import-replace") }}</button>
+<button type="button" id="import-cancel">{{ self.t("notebook-import-cancel") }}</button></p>
+</div>
 </div>
 {% endblock %}

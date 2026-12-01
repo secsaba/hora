@@ -801,6 +801,7 @@ privacy-stored = A hora semmit sem tárol Önről: nincs fiók, nincs süti, és
 privacy-cloudflare = Minden kérés a Cloudflare-en keresztül érkezik, amely az oldal forgalmát továbbítja, így a Cloudflare látja a kéréseket, a chakra címében szereplő születési adatokkal együtt.
 privacy-logs = Ha egy chakrát nem sikerül kiszámítani vagy megjeleníteni, a hibanapló rögzíti a címét a születési adatokkal együtt, hogy a hiba megismételhető legyen. A napló csak addig őrzi, amíg az újabb bejegyzések felül nem írják.
 privacy-notebook = A jegyzetfüzet az Ön böngészőjében marad, és soha nem jut el a horához. Egy mentett chakra megnyitva közönséges chakracím, amely ugyanúgy eljut a horához, mint bármely más.
+privacy-notebook-file = Az exportált jegyzetfüzetfájl minden mentett chakra születési adatait tartalmazza; hogy hová kerül, és ki olvashatja ott, az Önön múlik.
 
 ## The disclaimer page
 disclaimer = Felelősségkizárás
@@ -809,7 +810,7 @@ disclaimer-text = A hora tanulásra és elmélkedésre szolgál, nem orvosi, jog
 ## The notebook (ADR 0019)
 notebook = Jegyzetfüzet
 notebook-needs-js = A jegyzetfüzethez JavaScript kell: ebben a böngészőben tárolódik, amelyet csak egy szkript ér el.
-notebook-kept = A jegyzetfüzete csak ebben a böngészőben tárolódik, és soha nem jut el a horához. Ha a böngésző törli az oldal tárhelyét, a jegyzetfüzet elvész, és nem állítható helyre.
+notebook-kept = A jegyzetfüzete csak ebben a böngészőben tárolódik, és soha nem jut el a horához. A böngészők törölhetik az oldalak tárhelyét (a Safari 7 nap látogatás nélkül törli), és akkor a jegyzetfüzet elvész, így az exportált fájl az egyetlen tartós másolat.
 notebook-failed = Ez a böngésző nem engedi tárolni a jegyzetfüzetet (például privát ablakban vagy megtelt tárhellyel), így a változások nem maradnak meg.
 notebook-notes = Jegyzetek
 notebook-charts = Mentett chakrák
@@ -824,6 +825,21 @@ notebook-link-refused = Ez nem az oldal egy chakrájára mutató link. Egy chakr
 notebook-save = Mentés a jegyzetfüzetbe
 notebook-saved = Elmentve a jegyzetfüzetbe.
 notebook-unreachable = A jegyzetfüzet nem töltődött be a horáról, így a chakra nincs elmentve. Ellenőrizze a kapcsolatot, és próbálja újra.
+notebook-file = Másolat
+notebook-export = A jegyzetfüzet exportálása
+notebook-exported = Utoljára exportálva:
+notebook-never-exported = Ebből a böngészőből még nem volt exportálva.
+notebook-import = Jegyzetfüzet importálása
+notebook-import-warning = Az importálás lecseréli ezt a jegyzetfüzetet, a jegyzeteit is. Elvesző mentett chakrák száma:
+notebook-import-export-first = Előbb exportálás
+notebook-import-replace = A jegyzetfüzet cseréje
+notebook-import-cancel = Mégse
+notebook-imported = A jegyzetfüzet importálva.
+notebook-import-too-big = A fájl nagyobb 16 MB-nál, túl nagy egy hora jegyzetfüzethez. Semmi sem lett importálva.
+notebook-import-version = Ez a jegyzetfüzet a hora egy olyan változatából származik, amelyet ez nem tud olvasni. Semmi sem lett importálva.
+notebook-import-invalid = Ez a fájl nem hora jegyzetfüzet. Semmi sem lett importálva.
+notebook-import-link = A jegyzetfüzetben van egy link, amely nem az oldal egy chakrájára mutat. Semmi sem lett importálva.
+notebook-import-quota = A böngésző tárhelye megtelt, így a jegyzetfüzet nem importálható.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".
