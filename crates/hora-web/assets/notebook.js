@@ -138,6 +138,8 @@ async function open(page) {
     book = await read(db);
   } catch {
     failed.hidden = false;
+    // Never wired without the database; shown live, they would do nothing.
+    for (const id of ["export", "import"]) document.getElementById(id).disabled = true;
     return;
   } finally {
     // Shown only now: text typed before the stored notebook is read would be overwritten unsaved.
@@ -257,12 +259,6 @@ async function open(page) {
     exported.hidden = false;
     document.getElementById("never-exported").hidden = true;
   }
-  // A connection closed by another tab's upgrade throws at once; the rest of the page must still be wired.
-  showExported(
-    await Promise.resolve()
-      .then(() => done(db.transaction("notebook").objectStore("notebook").get("exported")))
-      .catch(() => null),
-  );
 
   function exportNow() {
     const a = document.createElement("a");
@@ -363,4 +359,11 @@ async function open(page) {
   document.addEventListener("visibilitychange", reload);
   // Two windows side by side both stay visible, so only focus says the other one may have written.
   addEventListener("focus", reload);
+
+  // Read last, so every control is wired meanwhile; a connection closed by another tab's upgrade throws at once.
+  const time = await Promise.resolve()
+    .then(() => done(db.transaction("notebook").objectStore("notebook").get("exported")))
+    .catch(() => null);
+  // An export made while reading is newer.
+  if (exported.hidden) showExported(time);
 }
