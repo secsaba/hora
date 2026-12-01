@@ -94,7 +94,9 @@ async function open(page) {
       save();
     });
     item.querySelector("button").addEventListener("click", () => {
-      book.charts.splice(book.charts.indexOf(chart), 1);
+      // splice(-1) would delete the last chart, not this one.
+      const at = book.charts.indexOf(chart);
+      if (at >= 0) book.charts.splice(at, 1);
       item.remove();
       save();
     });
