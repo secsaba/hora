@@ -1,7 +1,7 @@
 // Run by `cargo test` (the_notebook_script_passes_its_own_tests); not served.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartLink } from "./notebook.js";
+import { added, chartLink } from "./notebook.js";
 
 const site = "https://hora.example";
 
@@ -35,4 +35,13 @@ test("anything but a same-site chart link with a query is refused", () => {
   ]) {
     assert.equal(chartLink(text, site), null, text);
   }
+});
+
+test("a chart saved by another tab is added; this page's own edits and deletions are not undone", () => {
+  const chart = (link, label = "") => ({ link, label, note: "" });
+  const base = { notes: "", charts: [chart("chart?a=1"), chart("chart?b=2")] };
+  // Another tab relabelled a, this page deleted b, the chart page saved c and a second a.
+  const stored = { notes: "x", charts: [chart("chart?a=1", "A"), chart("chart?b=2"), chart("chart?c=3"), chart("chart?a=1")] };
+  assert.deepEqual(added(base, stored), [chart("chart?c=3"), chart("chart?a=1")]);
+  assert.deepEqual(added(base, base), []);
 });
