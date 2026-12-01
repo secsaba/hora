@@ -23,20 +23,32 @@ export function added(base, stored) {
   });
 }
 
-/** A stored chart link's birth date and time, as the chart page shows them. */
-export function born(link) {
+// A stored chart link's birth date and time as the link has them (untrusted, so only ever shown as text).
+function birth(link) {
   const query = new URLSearchParams(link.slice(link.indexOf("?") + 1));
-  return [query.get("date"), query.get("time")].filter(Boolean).join(" · ");
+  return { date: query.get("date") ?? "", time: query.get("time") ?? "" };
 }
 
-// Accents folded, so "kovacs" finds "Kovács"; a "·" as a space, so "1984-05-12 14:30" finds the date shown with one.
-const folded = (text, lang) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ *· */g, " ").toLocaleLowerCase(lang);
+/** A stored chart link's birth date, in the language's words, and time; a date not in `YYYY-MM-DD` as the link has it. */
+export function born(link, lang) {
+  const { date, time } = birth(link);
+  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) ?? [];
+  const day = new Date(0);
+  // setUTCFullYear, not Date.UTC, which reads years below 100 as 19xx; the calendar is the link's, the numbers shown as they are.
+  if (y) day.setUTCFullYear(+y, m - 1, +d);
+  const valid = y && day.getUTCMonth() === m - 1 && day.getUTCDate() === +d;
+  const shown = valid ? day.toLocaleDateString(lang, { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : date;
+  return [shown, time].filter(Boolean).join(", ");
+}
 
-/** Whether a search finds the chart: its query is part of the label, the note or the birth date as shown. */
+// Accents folded, so "kovacs" finds "Kovács".
+const folded = (text, lang) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase(lang);
+
+/** Whether a search finds the chart: its query is part of the label, the note, or the birth date as shown or as `YYYY-MM-DD hh:mm`. */
 export function found(chart, query, lang) {
+  const { date, time } = birth(chart.link);
   // Joined by a line break, so no query spans two fields.
-  return folded([chart.label, chart.note, born(chart.link)].join("\n"), lang).includes(folded(query.trim(), lang));
+  return folded([chart.label, chart.note, `${date} ${time}`, born(chart.link, lang)].join("\n"), lang).includes(folded(query.trim(), lang));
 }
 
 /** The chart in `to` that is `chart` of `from`, read anew: the same copy of its link, since a link may be saved twice; null if gone. */
@@ -196,8 +208,9 @@ async function open(page) {
   const collator = new Intl.Collator(lang, { numeric: true });
   const orders = {
     name: (a, b) => collator.compare(title(a), title(b)),
-    date: (a, b) => collator.compare(born(a.link), born(b.link)),
+    date: (a, b) => collator.compare(sortable(a), sortable(b)),
   };
+  const sortable = (chart) => Object.values(birth(chart.link)).join(" ");
   const plural = new Intl.PluralRules(lang);
 
   // #count holds the count messages, with {count} and {shown}; the language's plural rules pick one.
@@ -253,7 +266,7 @@ async function open(page) {
     for (const field of [button, label, note, remove]) field.setAttribute("aria-describedby", a.id);
     const stored = chartLink(chart.link, location.origin);
     if (stored) a.href = `/${lang}/${stored}`;
-    item.querySelector(".born").textContent = born(chart.link);
+    item.querySelector(".born").textContent = born(chart.link, lang);
     label.value = chart.label;
     note.value = chart.note;
     const name = () => (a.textContent = title(chart));
@@ -373,7 +386,10 @@ async function open(page) {
 
   const exported = document.getElementById("exported");
   const results = document.getElementById("import-result").children;
-  const importer = document.getElementById("import");
+  const importer = document.getElementById("import-file");
+  // The field is hidden behind its button, which takes the focus and the refusal's description.
+  const chooser = document.getElementById("import");
+  chooser.addEventListener("click", () => importer.click());
   let incoming;
 
   // Never exported or not for 30 days shows as stale.
@@ -384,8 +400,12 @@ async function open(page) {
     if (!time) return;
     const when = new Date(time);
     const at = exported.querySelector("time");
+    const lang = document.documentElement.lang;
     at.dateTime = when.toISOString();
-    at.textContent = when.toLocaleString(document.documentElement.lang, { dateStyle: "long", timeStyle: "short" });
+    at.title = when.toLocaleString(lang, { dateStyle: "long", timeStyle: "short" });
+    // In days, which is what staleness is counted in; "today" for less than one.
+    const days = Math.floor((Date.now() - time) / (24 * 60 * 60 * 1000));
+    at.textContent = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-days, "day");
     exported.hidden = false;
     exported.classList.toggle("stale", Date.now() - time > staleAfter);
     document.getElementById("never-exported").hidden = true;
@@ -417,8 +437,7 @@ async function open(page) {
     // Cleared, so choosing the same file again (after a fix, say) is a change too.
     importer.value = "";
     for (const result of results) result.hidden = true;
-    importer.removeAttribute("aria-invalid");
-    importer.removeAttribute("aria-describedby");
+    chooser.removeAttribute("aria-describedby");
     warning.hidden = true;
     if (!file) return;
     try {
@@ -445,8 +464,7 @@ async function open(page) {
   // Described by the refusal only while it shows, as the pasted link is.
   function refuse(reason) {
     reason.hidden = false;
-    importer.setAttribute("aria-invalid", "true");
-    importer.setAttribute("aria-describedby", reason.id);
+    chooser.setAttribute("aria-describedby", reason.id);
   }
 
   // A plain replace, not save(): its merge would bring back every stored chart the file does not hold.
@@ -465,7 +483,7 @@ async function open(page) {
     } finally {
       page.inert = false;
       // The warning's buttons are hidden now; left there, focus falls to the top of the page.
-      importer.focus();
+      chooser.focus();
     }
     book = next;
     base = structuredClone(next);
@@ -480,7 +498,7 @@ async function open(page) {
   document.getElementById("import-replace").addEventListener("click", replace);
   document.getElementById("import-cancel").addEventListener("click", () => {
     warning.hidden = true;
-    importer.focus();
+    chooser.focus();
   });
 
   // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.

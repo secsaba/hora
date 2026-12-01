@@ -5,13 +5,13 @@
 <div id="notebook" hidden>
 <script type="module" src="/notebook.js"></script>
 <div class="notebook-status">
-<p><span id="total" hidden><span></span>, {{ self.t("notebook-browser-only") }}.</span>
+{# Outside any form and without a name, so a chosen file never reaches hora; its button opens it. #}
+<p class="notebook-controls"><span id="total" hidden><span></span>, {{ self.t("notebook-browser-only") }}</span>
 <span id="never-exported" class="stale">{{ self.t("notebook-never-exported") }}</span>
-<span id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></span></p>
-{# Outside any form and without a name, so a chosen file never reaches hora. #}
-<p class="notebook-controls"><button type="button" id="export">{{ self.t("notebook-export") }}</button>
-<label for="import">{{ self.t("notebook-import") }}</label>
-<input id="import" type="file" accept=".json,application/json"></p>
+<span id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></span>
+<button type="button" id="export">{{ self.t("notebook-export") }}</button>
+<button type="button" id="import">{{ self.t("notebook-import") }}</button>
+<input id="import-file" type="file" accept=".json,application/json" hidden></p>
 <p id="import-result">
 <span id="import-too-big" class="error" role="alert" hidden>{{ self.t("notebook-import-too-big") }}</span>
 <span id="import-version" class="error" role="alert" hidden>{{ self.t("notebook-import-version") }}</span>
@@ -20,7 +20,6 @@
 <span id="import-quota" class="error" role="alert" hidden>{{ self.t("notebook-import-quota") }}</span>
 <span id="imported" role="status" hidden>{{ self.t("notebook-imported") }}</span>
 </p>
-<p>{{ self.t("notebook-kept") }}</p>
 </div>
 <div id="import-warning" hidden>
 <p role="alert">{{ self.t("notebook-import-warning") }} <strong id="import-lost"></strong></p>
@@ -33,11 +32,11 @@
 <summary><span id="notes-name">{{ self.t("notebook-notes") }}</span> <span id="notes-first"></span></summary>
 <textarea id="notes" rows="8" aria-labelledby="notes-name"></textarea>
 </details>
-<h2>{{ self.t("notebook-charts") }}</h2>
+<h2 class="sr">{{ self.t("notebook-charts") }}</h2>
 <div class="notebook-find">
-<p><label for="search">{{ self.t("notebook-search") }}</label>
-<input id="search" type="search" autocomplete="off"></p>
-<p><label for="sort">{{ self.t("notebook-sort") }}</label>
+<p><label for="search" class="sr">{{ self.t("notebook-search") }}</label>
+<input id="search" type="search" autocomplete="off" placeholder="{{ self.t("notebook-search") }}"></p>
+<p><label for="sort" class="sr">{{ self.t("notebook-sort") }}</label>
 <select id="sort">
 <option value="name">{{ self.t("notebook-sort-name") }}</option>
 <option value="date">{{ self.t("notebook-sort-date") }}</option>
@@ -69,5 +68,6 @@
 </div>
 </li>
 </template>
+<p class="notebook-kept">{{ self.t("notebook-kept") }}</p>
 </div>
 {% endblock %}

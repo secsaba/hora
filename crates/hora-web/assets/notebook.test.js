@@ -37,20 +37,23 @@ test("anything but a same-site chart link with a query is refused", () => {
   }
 });
 
-test("a chart's birth date and time are read from its link, as the chart page shows them", () => {
-  assert.equal(born("chart?date=1984-05-12&time=14:30&latitude=47.1"), "1984-05-12 · 14:30");
-  assert.equal(born("chart?time=14%3A30%3A15&date=1984-05-12"), "1984-05-12 · 14:30:15");
-  assert.equal(born("chart?date=1984-05-12"), "1984-05-12");
-  assert.equal(born("chart?latitude=47.1"), "");
-  // Untrusted, but only ever shown as text.
-  assert.equal(born("chart?date=%3Cb%3E"), "<b>");
+test("a chart's birth date is shown in the language's words, its time as the link has it", () => {
+  assert.equal(born("chart?date=1984-05-12&time=14:30&latitude=47.1", "en"), "May 12, 1984, 14:30");
+  assert.equal(born("chart?time=14%3A30%3A15&date=1984-05-12", "hu"), "1984. máj. 12., 14:30:15");
+  assert.equal(born("chart?date=0045-03-01", "en"), "Mar 1, 45");
+  assert.equal(born("chart?date=1984-05-12", "en"), "May 12, 1984");
+  assert.equal(born("chart?latitude=47.1", "en"), "");
+  // Not a day: shown as the link has it, and only ever as text.
+  assert.equal(born("chart?date=1984-02-30", "en"), "1984-02-30");
+  assert.equal(born("chart?date=%3Cb%3E", "en"), "<b>");
 });
 
 test("a search finds a chart by part of its label, note or birth date, whatever the case or accents", () => {
   const chart = { link: "chart?date=1984-05-12&time=14:30", label: "Kovács Dániel", note: "Moon in Rohini.\nSister of Anna." };
-  for (const query of ["", "  ", "kovács", "KOVACS", "daniel", "rohini", "sister of", "1984-05", "05-12", " 1984 ", "1984-05-12 · 14:30", "1984-05-12 14:30", "12 14:3"]) {
+  for (const query of ["", "  ", "kovács", "KOVACS", "daniel", "rohini", "sister of", "1984-05", "05-12", " 1984 ", "1984-05-12 14:30", "12 14:3", "máj. 12", "maj"]) {
     assert.ok(found(chart, query, "hu"), query);
   }
+  assert.ok(found(chart, "May 12, 1984", "en"));
   for (const query of ["anna kovács", "1985", "chart", "date="]) {
     assert.ok(!found(chart, query, "hu"), query);
   }

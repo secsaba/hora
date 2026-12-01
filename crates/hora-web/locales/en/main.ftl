@@ -846,11 +846,11 @@ notebook-link-refused = That is not a link to a chart on this site. Paste the ad
 notebook-save = Save to notebook
 notebook-saved = Saved to the notebook.
 notebook-unreachable = The notebook could not be loaded from hora, so the chart is not saved. Check the connection and try again.
-notebook-export = Export the notebook
+notebook-export = Export
 # Followed by the date and time of the last export.
 notebook-exported = Last exported:
 notebook-never-exported = Not yet exported from this browser.
-notebook-import = Import a notebook
+notebook-import = Import…
 # Followed by a number; worded so that the number needs no plural.
 notebook-import-warning = Importing replaces this notebook, its notes included. Saved charts that would be lost:
 notebook-import-export-first = Export first
