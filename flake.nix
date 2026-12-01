@@ -90,6 +90,8 @@
             TZDIR = "${pkgs.tzdata}/share/zoneinfo";
             # Panic locations name rust-src files, which would pull the whole toolchain (gigabytes) into the image.
             nativeBuildInputs = [ pkgs.removeReferencesTo ];
+            # The notebook script's tests (hora-web) run under node; check inputs stay out of the image.
+            nativeCheckInputs = [ pkgs.nodejs-slim ];
             postFixup = "remove-references-to -t ${toolchain} $out/bin/hora-web";
           };
         in
@@ -131,6 +133,7 @@
               (pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml)
               pkgs.cargo-deny
               pkgs.poppler-utils
+              pkgs.nodejs-slim
             ];
             # Not SE_EPHE_PATH: the server refuses to start with it set (ADR 0001).
             HORA_EPHE_PATH = self.packages.${system}.ephe;

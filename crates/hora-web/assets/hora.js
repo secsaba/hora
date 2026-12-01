@@ -1,4 +1,6 @@
-// Enhances the chart form only (ADR 0006): a cast swaps <main> in place and the chakra's labels glide to their new houses.
+// Enhances the chart form (ADR 0006): a cast swaps <main> in place and the chakra's labels glide to their new houses.
+// It also reveals the notebook's link, which needs a script and storage (ADR 0019).
+if (globalThis.indexedDB) document.querySelector('header [href$="/notebook"]').hidden = false;
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let pending, typing, choosing, searching;
 

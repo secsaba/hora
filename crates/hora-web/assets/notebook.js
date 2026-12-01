@@ -1,0 +1,141 @@
+// The notebook (ADR 0019): notes and saved charts in this browser's IndexedDB, one for both languages, never sent to hora.
+
+/** A same-site chart link (`/en/chart?…`, `/hu/chart?…` or the stored `chart?…`) as it is stored, without its language; null for anything else. */
+export function chartLink(text, origin) {
+  let url;
+  try {
+    url = new URL(text.trim(), `${origin}/en/`);
+  } catch {
+    return null;
+  }
+  return url.origin === origin && /^\/(en|hu)\/chart$/.test(url.pathname) && url.search.length > 1
+    ? `chart${url.search}`
+    : null;
+}
+
+// Imported by the tests under node, where there is no page.
+const page = globalThis.document?.getElementById("notebook");
+if (page) open(page);
+
+function done(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function database() {
+  const request = indexedDB.open("hora", 1);
+  request.onupgradeneeded = () => request.result.createObjectStore("notebook");
+  return done(request);
+}
+
+async function read(db) {
+  const book = await done(db.transaction("notebook").objectStore("notebook").get("notebook"));
+  return book ?? { notes: "", charts: [] };
+}
+
+// The whole notebook in one record, so a later write never leaves half of an earlier one.
+function write(db, book) {
+  const transaction = db.transaction("notebook", "readwrite");
+  transaction.objectStore("notebook").put(book, "notebook");
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+async function open(page) {
+  document.getElementById("needs-js").remove();
+  page.hidden = false;
+  const failed = document.getElementById("notebook-failed");
+  const notes = document.getElementById("notes");
+  const list = document.getElementById("charts");
+  const row = document.getElementById("chart").content.firstElementChild;
+  const paste = document.getElementById("paste");
+  const link = document.getElementById("link");
+  const refused = document.getElementById("link-refused");
+  navigator.storage?.persist?.();
+  let db, book;
+  try {
+    db = await database();
+    book = await read(db);
+  } catch {
+    failed.hidden = false;
+    return;
+  }
+  const save = () => write(db, book).then(() => (failed.hidden = true), () => (failed.hidden = false));
+
+  // Text goes in as text and values only, never as HTML: a note or label is untrusted.
+  function show(chart) {
+    const item = row.cloneNode(true);
+    const a = item.querySelector("a");
+    const unlabelled = a.textContent;
+    const label = item.querySelector(".label");
+    const note = item.querySelector(".note");
+    const name = () => (a.textContent = chart.label.trim() || unlabelled);
+    const stored = chartLink(chart.link, location.origin);
+    if (stored) a.href = `/${document.documentElement.lang}/${stored}`;
+    label.value = chart.label;
+    note.value = chart.note;
+    name();
+    label.addEventListener("input", () => {
+      chart.label = label.value;
+      name();
+      save();
+    });
+    note.addEventListener("input", () => {
+      chart.note = note.value;
+      save();
+    });
+    item.querySelector("button").addEventListener("click", () => {
+      book.charts.splice(book.charts.indexOf(chart), 1);
+      item.remove();
+      save();
+    });
+    return item;
+  }
+
+  function fill() {
+    notes.value = book.notes;
+    list.replaceChildren(...book.charts.map(show));
+  }
+  fill();
+
+  notes.addEventListener("input", () => {
+    book.notes = notes.value;
+    save();
+  });
+
+  paste.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const stored = chartLink(link.value, location.origin);
+    refused.hidden = Boolean(stored);
+    if (!stored) {
+      link.setAttribute("aria-invalid", "true");
+      link.focus();
+      return;
+    }
+    link.removeAttribute("aria-invalid");
+    link.value = "";
+    const chart = { link: stored, label: "", note: "" };
+    book.charts.push(chart);
+    const item = show(chart);
+    list.append(item);
+    item.querySelector(".label").focus();
+    save();
+  });
+
+  // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    try {
+      const latest = await read(db);
+      if (JSON.stringify(latest) === JSON.stringify(book)) return;
+      book = latest;
+      fill();
+    } catch {
+      failed.hidden = false;
+    }
+  });
+}

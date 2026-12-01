@@ -806,10 +806,27 @@ privacy = Privacy
 privacy-stored = hora stores nothing about you: no accounts, no cookies, and no birth details once your chakra is drawn.
 privacy-cloudflare = Every request passes through Cloudflare, which carries the site's traffic, so Cloudflare sees it, including the birth details in a chakra's address.
 privacy-logs = When a chakra cannot be calculated or shown, the error log records its address, birth details included, so the failure can be reproduced. The log keeps it only until newer entries overwrite it.
+privacy-notebook = The notebook stays in your browser and is never sent to hora. A saved chart, once opened, is an ordinary chart address, which reaches hora like any other.
 
 ## The disclaimer page
 disclaimer = Disclaimer
 disclaimer-text = hora is for study and reflection, not medical, legal, financial or psychological advice.
+
+## The notebook (ADR 0019)
+notebook = Notebook
+notebook-needs-js = The notebook needs JavaScript: it is kept in this browser, which only a script can reach.
+notebook-kept = Your notebook is kept in this browser only and is never sent to hora. If the browser clears this site's storage, the notebook is lost and cannot be recovered.
+notebook-failed = This browser does not let the notebook be stored (a private window, say, or full storage), so changes are not kept.
+notebook-notes = Notes
+notebook-charts = Saved charts
+notebook-label = Label
+notebook-note = Note
+# A saved chart's link when it has no label.
+notebook-open = Open the chart
+notebook-delete = Delete
+notebook-link = Link to a hora chart
+notebook-add = Add
+notebook-link-refused = That is not a link to a chart on this site. Paste the address of a chart page.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".

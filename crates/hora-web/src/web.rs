@@ -78,6 +78,13 @@ pub fn app(
             }),
         )
         .route(
+            "/notebook.js",
+            get(|headers: HeaderMap| async move {
+                let script = include_bytes!("../assets/notebook.js");
+                asset(&headers, script, "text/javascript; charset=utf-8")
+            }),
+        )
+        .route(
             "/favicon.svg",
             get(|headers: HeaderMap| async move {
                 asset(
@@ -119,6 +126,8 @@ pub fn app(
         )
         .route("/en/privacy", get(|uri| privacy(Lang::En, uri)))
         .route("/hu/privacy", get(|uri| privacy(Lang::Hu, uri)))
+        .route("/en/notebook", get(|uri| notebook(Lang::En, uri)))
+        .route("/hu/notebook", get(|uri| notebook(Lang::Hu, uri)))
         .route("/en/disclaimer", get(|uri| disclaimer(Lang::En, uri)))
         .route("/hu/disclaimer", get(|uri| disclaimer(Lang::Hu, uri)))
         .route("/en/kb/", get(|uri| kb::index(Lang::En, uri)))
@@ -376,6 +385,28 @@ impl Localized for Privacy {
 
 async fn privacy(lang: Lang, uri: Uri) -> Response {
     let page = Privacy {
+        lang,
+        switch_href: switch_href(lang, &uri),
+    };
+    render(StatusCode::OK, &uri, &page)
+}
+
+/// Notes and saved charts, kept in the visitor's browser by `notebook.js` (ADR 0019).
+#[derive(Template)]
+#[template(path = "notebook.html")]
+struct Notebook {
+    lang: Lang,
+    switch_href: String,
+}
+
+impl Localized for Notebook {
+    fn lang(&self) -> Lang {
+        self.lang
+    }
+}
+
+async fn notebook(lang: Lang, uri: Uri) -> Response {
+    let page = Notebook {
         lang,
         switch_href: switch_href(lang, &uri),
     };
