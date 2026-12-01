@@ -64,8 +64,14 @@ async function open(page) {
     failed.hidden = false;
     return;
   }
-  // A closed connection throws at once; as a rejection it still shows the failure.
-  const save = () => Promise.resolve().then(() => write(db, book)).then(() => (failed.hidden = true), () => (failed.hidden = false));
+  let edits = 0;
+  function save() {
+    edits++;
+    // A closed connection throws at once; as a rejection it still shows the failure.
+    Promise.resolve()
+      .then(() => write(db, book))
+      .then(() => (failed.hidden = true), () => (failed.hidden = false));
+  }
 
   let rows = 0;
 
@@ -138,9 +144,11 @@ async function open(page) {
   async function reload() {
     // After a failed write the shown notebook is the only copy of the latest edits.
     if (document.visibilityState !== "visible" || !failed.hidden) return;
+    const before = edits;
     try {
       const latest = await read(db);
-      if (JSON.stringify(latest) === JSON.stringify(book)) return;
+      // An edit made while reading is newer than what the read returned.
+      if (edits !== before || JSON.stringify(latest) === JSON.stringify(book)) return;
       book = latest;
       fill();
     } catch {
