@@ -268,7 +268,8 @@ async function open(page) {
         transaction.objectStore("notebook").put(now, "exported");
         return committed(transaction);
       })
-      .catch(() => (failed.hidden = false));
+      // Only the time is lost, not the notebook: notebook-failed would wrongly stop reload().
+      .catch(() => {});
   }
   document.getElementById("export").addEventListener("click", exportNow);
 
