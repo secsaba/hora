@@ -202,9 +202,12 @@ async function open(page) {
     return item;
   }
 
+  const warning = document.getElementById("import-warning");
+  // The warning's count of charts to lose is stale once the notebook is redrawn.
   function fill() {
     notes.value = book.notes;
     list.replaceChildren(...book.charts.map(show));
+    warning.hidden = true;
   }
   fill();
 
@@ -238,7 +241,6 @@ async function open(page) {
   const exported = document.getElementById("exported");
   const results = document.getElementById("import-result").children;
   const importer = document.getElementById("import");
-  const warning = document.getElementById("import-warning");
   let incoming;
 
   // Kept under its own key, so it is never exported, merged or compared with the notebook.
