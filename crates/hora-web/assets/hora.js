@@ -1,6 +1,9 @@
 // Enhances the chart form (ADR 0006): a cast swaps <main> in place and the chakra's labels glide to their new houses.
 // It also reveals the notebook's link, which needs a script and storage (ADR 0019).
-if (globalThis.indexedDB) document.querySelector('header [href$="/notebook"]').hidden = false;
+// Reading indexedDB throws where the site's storage is blocked; that must not stop the rest of this file.
+try {
+  if (indexedDB) document.querySelector('header [href$="/notebook"]').hidden = false;
+} catch {}
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let pending, typing, choosing, searching;
 
