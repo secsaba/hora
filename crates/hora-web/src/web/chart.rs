@@ -531,6 +531,7 @@ pub(crate) async fn chart_page(
                         view.rasi.lagna_span = bar(spans.first());
                         view.varga.lagna_span = bar(spans.get(1));
                         page.chart = Some(view);
+                        page.at_place = place.is_some();
                         if let (Some(place), Some((zone, _)), "zone", UtcOffset::Stated(seconds)) =
                             (place, zone, field(&form, "utc"), request.utc_offset)
                         {

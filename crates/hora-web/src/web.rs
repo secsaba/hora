@@ -268,6 +268,8 @@ struct Home {
     zone_used: Option<String>,
     /// With `zone_used`: the date is before 1970, where tzdb's offsets are often wrong outside the zone's main city.
     before_1970: bool,
+    /// With a chart: it was cast at the chosen place, not at coordinates typed over the place's.
+    at_place: bool,
 }
 
 impl Localized for Home {
@@ -289,6 +291,7 @@ impl Home {
             offsets: Vec::new(),
             zone_used: None,
             before_1970: false,
+            at_place: false,
         }
     }
 

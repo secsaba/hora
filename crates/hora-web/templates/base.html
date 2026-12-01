@@ -51,7 +51,7 @@ input:not([type=hidden]), select, textarea { width: 100%; padding: 0.45rem 0.6re
   border: 1px solid var(--rule); border-radius: 6px; }
 input:hover, select:hover, textarea:hover { border-color: var(--muted); }
 input:user-invalid, [aria-invalid=true] { border-color: var(--graha); box-shadow: inset 3px 0 0 var(--graha); }
-.error { display: block; font-weight: normal; font-size: 0.9rem; color: var(--graha); margin-top: 0.2rem; }
+.error, #save-failed, #save-unreachable { display: block; font-weight: normal; font-size: 0.9rem; color: var(--graha); margin-top: 0.2rem; }
 details { border-block: 1px solid var(--rule); padding: 0.6rem 0; margin: 0.4rem 0 0.8rem; }
 summary { cursor: pointer; color: var(--fg); margin: 0; list-style: none; }
 summary::before { content: "+"; display: inline-block; width: 1.2em; color: var(--mark); transition: rotate 0.2s; }
@@ -69,6 +69,8 @@ fieldset button { text-align: left; }
 details.birth { margin: 1rem 0 0; }
 .birth > summary { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 1.05rem; }
 .birth > summary > span:last-child { margin-left: auto; color: var(--link); font-size: 0.95rem; }
+#save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.75rem 0 0; }
+#save input { flex: 1 1 14rem; width: auto; }
 
 /* Both chakras head every topic, side by side only where each is wide enough to read, their drawings level; the topic follows. */
 .spread { display: grid; column-gap: 2.5rem; }

@@ -821,6 +821,9 @@ notebook-delete = Törlés
 notebook-link = Egy hora chakra linkje
 notebook-add = Hozzáadás
 notebook-link-refused = Ez nem az oldal egy chakrájára mutató link. Egy chakraoldal címét illessze be.
+notebook-save = Mentés a jegyzetfüzetbe
+notebook-saved = Elmentve a jegyzetfüzetbe.
+notebook-unreachable = A jegyzetfüzet nem töltődött be a horáról, így a chakra nincs elmentve. Ellenőrizze a kapcsolatot, és próbálja újra.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".

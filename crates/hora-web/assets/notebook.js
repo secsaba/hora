@@ -13,6 +13,16 @@ export function chartLink(text, origin) {
     : null;
 }
 
+/** The stored notebook's charts that are not in `base`, the notebook as last read or written; a link counts once per chart. */
+export function added(base, stored) {
+  const known = base.charts.map((chart) => chart.link);
+  return stored.charts.filter((chart) => {
+    const at = known.indexOf(chart.link);
+    if (at >= 0) known.splice(at, 1);
+    return at < 0;
+  });
+}
+
 // Imported by the tests under node, where there is no page.
 const page = globalThis.document?.getElementById("notebook");
 if (page) open(page);
@@ -27,8 +37,17 @@ function done(request) {
 function database() {
   const request = indexedDB.open("hora", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("notebook");
-  // A tab still holding an older version open blocks the upgrade; fail rather than wait unseen.
-  return Promise.race([done(request), new Promise((_, reject) => (request.onblocked = reject))]);
+  return new Promise((resolve, reject) => {
+    let blocked = false;
+    // A tab still holding an older version open blocks the upgrade; fail rather than wait unseen.
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("the notebook's database is blocked by another tab"));
+    };
+    // Opened after all once that tab let go: nobody holds this connection, and left open it would block the next upgrade.
+    request.onsuccess = () => (blocked ? request.result.close() : resolve(request.result));
+    request.onerror = () => reject(request.error);
+  });
 }
 
 async function read(db) {
@@ -36,14 +55,37 @@ async function read(db) {
   return book ?? { notes: "", charts: [] };
 }
 
-// The whole notebook in one record, so a later write never leaves half of an earlier one.
-function write(db, book) {
+// The whole notebook in one record, so a later write never leaves half of an earlier one; read and written in one
+// transaction, so no other tab's write falls between.
+function update(db, change) {
   const transaction = db.transaction("notebook", "readwrite");
-  transaction.objectStore("notebook").put(book, "notebook");
+  const store = transaction.objectStore("notebook");
+  const request = store.get("notebook");
+  request.onsuccess = () => store.put(change(request.result ?? { notes: "", charts: [] }), "notebook");
+  return committed(transaction);
+}
+
+function committed(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = resolve;
     transaction.onerror = transaction.onabort = () => reject(transaction.error);
   });
+}
+
+/** Adds a chart to the stored notebook. */
+export async function keep(link, label) {
+  const stored = chartLink(link, location.origin);
+  if (!stored) throw new Error(`not a chart link: ${link}`);
+  const db = await database();
+  try {
+    await update(db, (book) => {
+      book.charts.push({ link: stored, label, note: "" });
+      return book;
+    });
+  } finally {
+    // An open connection would block a later version's upgrade in another tab.
+    db.close();
+  }
 }
 
 async function open(page) {
@@ -73,12 +115,24 @@ async function open(page) {
     failed.hidden = false;
   };
   let edits = 0;
+  // The notebook as this page last read or wrote it.
+  let base = structuredClone(book);
   function save() {
     edits++;
     // A closed connection throws at once; as a rejection it still shows the failure.
     Promise.resolve()
-      .then(() => write(db, book))
+      .then(() => update(db, merge))
       .then(() => (failed.hidden = true), () => (failed.hidden = false));
+  }
+
+  // A chart another tab added (the chart page's Save, say) is kept, though a reload skipped it; otherwise this page wins.
+  function merge(stored) {
+    for (const chart of added(base, stored)) {
+      book.charts.push(chart);
+      list.append(show(chart));
+    }
+    base = structuredClone(book);
+    return book;
   }
 
   let rows = 0;
@@ -161,6 +215,7 @@ async function open(page) {
       // An edit made while reading is newer than what the read returned.
       if (edits !== before || JSON.stringify(latest) === JSON.stringify(book)) return;
       book = latest;
+      base = structuredClone(latest);
       fill();
     } catch {
       failed.hidden = false;
