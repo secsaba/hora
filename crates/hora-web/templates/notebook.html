@@ -54,7 +54,7 @@
 <p><button>{{ self.t("notebook-add") }}</button></p>
 </form>
 </details>
-<p id="count" role="status" data-one="{{ self.counted("notebook-count-one") }}" data-other="{{ self.counted("notebook-count-other") }}" data-shown-one="{{ self.counted("notebook-shown-one") }}" data-shown-other="{{ self.counted("notebook-shown-other") }}"></p>
+<p id="count" role="status" data-one="{{ self.count_message("notebook-count-one") }}" data-other="{{ self.count_message("notebook-count-other") }}" data-shown-one="{{ self.count_message("notebook-shown-one") }}" data-shown-other="{{ self.count_message("notebook-shown-other") }}"></p>
 <ul id="charts"></ul>
 <template id="chart">
 <li>

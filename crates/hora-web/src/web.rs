@@ -410,7 +410,7 @@ impl Localized for Notebook {
 
 impl Notebook {
     /// A count message with `{count}` and `{shown}` left for `notebook.js`, which alone knows the numbers.
-    fn counted(&self, id: &str) -> String {
+    fn count_message(&self, id: &str) -> String {
         message(
             self.lang,
             id,

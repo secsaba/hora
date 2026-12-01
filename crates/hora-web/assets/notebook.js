@@ -188,7 +188,7 @@ async function open(page) {
   const sort = document.getElementById("sort");
   const total = document.getElementById("total");
   const count = document.getElementById("count");
-  const fold = document.getElementById("add");
+  const adder = document.getElementById("add");
   const notesFirst = document.getElementById("notes-first");
   const unlabelled = row.querySelector("a").textContent;
   const title = (chart) => chart.label.trim() || unlabelled;
@@ -201,19 +201,19 @@ async function open(page) {
   const plural = new Intl.PluralRules(lang);
 
   // #count holds the count messages, with {count} and {shown}; the language's plural rules pick one.
-  function counted(element, number, shown) {
+  function writeCount(element, of, shown) {
     const name = shown === undefined ? "data-" : "data-shown-";
-    const text = count.getAttribute(name + plural.select(number)) ?? count.getAttribute(`${name}other`);
-    element.textContent = text.replace("{count}", number).replace("{shown}", shown);
+    const text = count.getAttribute(name + plural.select(of)) ?? count.getAttribute(`${name}other`);
+    element.textContent = text.replace("{count}", of).replace("{shown}", shown);
   }
 
-  function counts() {
-    counted(total.firstElementChild, book.charts.length);
+  function recount() {
+    writeCount(total.firstElementChild, book.charts.length);
     total.hidden = false;
     // Not the rows shown: the row being edited shows whether the search finds it or not.
     const matching = book.charts.filter((chart) => found(chart, search.value, lang)).length;
-    if (search.value.trim()) counted(count, book.charts.length, matching);
-    else counted(count, book.charts.length);
+    if (search.value.trim()) writeCount(count, book.charts.length, matching);
+    else writeCount(count, book.charts.length);
   }
 
   // A chart another tab added (the chart page's Save, say) is kept, though a reload skipped it; otherwise this page wins.
@@ -224,7 +224,7 @@ async function open(page) {
       // Not draw(): a redrawn list would take the caret from the field being typed in.
       if (found(chart, search.value, lang)) list[sort.value === "newest" ? "prepend" : "append"](rows.get(chart).item);
     }
-    counts();
+    recount();
     base = structuredClone(book);
     return book;
   }
@@ -297,7 +297,7 @@ async function open(page) {
       rows.delete(chart);
       if (editing === chart) editing = null;
       item.remove();
-      counts();
+      recount();
       // Its count of charts to lose is stale now.
       warning.hidden = true;
       // The row and its buttons are gone; left there, focus falls to the top of the page.
@@ -321,11 +321,10 @@ async function open(page) {
     if (sort.value === "newest") shown.reverse();
     else shown.sort(orders[sort.value]);
     list.replaceChildren(...shown.map((chart) => rows.get(chart).item));
-    counts();
+    recount();
   }
 
-  // The warning's count of charts to lose is stale once the notebook is redrawn; its charts are new objects, of which
-  // `reopen`, if given, stays open.
+  // Its charts are new objects, `reopen` the one left open; the import warning's count of charts to lose is stale now.
   function fill(reopen = null) {
     notes.value = book.notes;
     notesFirst.textContent = firstLine(book.notes);
@@ -364,7 +363,7 @@ async function open(page) {
     book.charts.push(chart);
     warning.hidden = true;
     show(chart);
-    fold.open = false;
+    adder.open = false;
     edit(chart);
     draw();
     // Focused after draw(), which would take focus from it.
