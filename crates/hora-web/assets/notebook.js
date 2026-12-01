@@ -289,12 +289,14 @@ async function open(page) {
     // Cleared, so choosing the same file again (after a fix, say) is a change too.
     importer.value = "";
     for (const result of results) result.hidden = true;
+    importer.removeAttribute("aria-invalid");
+    importer.removeAttribute("aria-describedby");
     warning.hidden = true;
     if (!file) return;
     try {
       incoming = await imported(file, location.origin);
     } catch (error) {
-      (document.getElementById(`import-${error.message}`) ?? document.getElementById("import-invalid")).hidden = false;
+      refuse(document.getElementById(`import-${error.message}`) ?? document.getElementById("import-invalid"));
       return;
     }
     // What the import replaces is the stored notebook too: another tab may have saved charts this page has not read.
@@ -312,6 +314,13 @@ async function open(page) {
     document.getElementById("import-export").focus();
   });
 
+  // Described by the refusal only while it shows, as the pasted link is.
+  function refuse(reason) {
+    reason.hidden = false;
+    importer.setAttribute("aria-invalid", "true");
+    importer.setAttribute("aria-describedby", reason.id);
+  }
+
   // A plain replace, not save(): its merge would bring back every stored chart the file does not hold.
   async function replace() {
     const next = incoming;
@@ -322,7 +331,8 @@ async function open(page) {
     try {
       await Promise.resolve().then(() => update(db, () => next));
     } catch (error) {
-      document.getElementById(error?.name === "QuotaExceededError" ? "import-quota" : "notebook-failed").hidden = false;
+      if (error?.name === "QuotaExceededError") refuse(document.getElementById("import-quota"));
+      else failed.hidden = false;
       return;
     } finally {
       page.inert = false;
