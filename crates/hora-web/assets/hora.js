@@ -24,14 +24,25 @@ document.addEventListener("submit", async (event) => {
     saving = true;
     const saved = document.getElementById("saved");
     const failed = document.getElementById("save-failed");
-    saved.hidden = failed.hidden = true;
+    const unreachable = document.getElementById("save-unreachable");
+    saved.hidden = failed.hidden = unreachable.hidden = true;
     try {
-      // Loaded only when used; the URL as it is now names the chart shown, after any in-place cast.
-      const { keep } = await import("/notebook.js");
-      await keep(location.href, document.getElementById("save-label").value);
-      saved.hidden = false;
-    } catch {
-      failed.hidden = false;
+      let keep;
+      try {
+        // Loaded only when used.
+        ({ keep } = await import("/notebook.js"));
+      } catch {
+        // Offline, say: the storage is not to blame.
+        unreachable.hidden = false;
+        return;
+      }
+      try {
+        // The URL as it is now names the chart shown, after any in-place cast.
+        await keep(location.href, document.getElementById("save-label").value);
+        saved.hidden = false;
+      } catch {
+        failed.hidden = false;
+      }
     } finally {
       saving = false;
     }

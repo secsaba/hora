@@ -273,7 +273,7 @@
 <label for="save-label">{{ self.t("notebook-label") }}</label>
 <input id="save-label" autocomplete="off" value="{{ self.value("date") }} {{ self.value("time") }}, {% if self.value("place").is_empty() %}{{ self.value("latitude") }}, {{ self.value("longitude") }}{% else %}{{ self.value("place") }}{% endif %}">
 <button>{{ self.t("notebook-save") }}</button>
-<output><span id="saved" hidden>{{ self.t("notebook-saved") }}</span><span id="save-failed" hidden>{{ self.t("notebook-failed") }}</span></output>
+<output><span id="saved" hidden>{{ self.t("notebook-saved") }}</span><span id="save-failed" hidden>{{ self.t("notebook-failed") }}</span><span id="save-unreachable" hidden>{{ self.t("notebook-unreachable") }}</span></output>
 </form>
 <div class="results">
 <style>

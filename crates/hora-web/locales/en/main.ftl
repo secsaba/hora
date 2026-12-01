@@ -829,6 +829,7 @@ notebook-add = Add
 notebook-link-refused = That is not a link to a chart on this site. Paste the address of a chart page.
 notebook-save = Save to notebook
 notebook-saved = Saved to the notebook.
+notebook-unreachable = The notebook could not be loaded from hora, so the chart is not saved. Check the connection and try again.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".
