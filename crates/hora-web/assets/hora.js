@@ -1,14 +1,37 @@
 // Enhances the chart form (ADR 0006): a cast swaps <main> in place and the chakra's labels glide to their new houses.
-// It also reveals the notebook's link, which needs a script and storage (ADR 0019).
-// Reading indexedDB throws where the site's storage is blocked; that must not stop the rest of this file.
-try {
-  if (indexedDB) document.querySelector('header [href$="/notebook"]').hidden = false;
-} catch {}
+// It also reveals the notebook's link and a chart's save form, which need a script and storage (ADR 0019).
+function reveal() {
+  // Reading indexedDB throws where the site's storage is blocked; that must not stop the rest of this file.
+  try {
+    if (!indexedDB) return;
+  } catch {
+    return;
+  }
+  document.querySelector('header [href$="/notebook"]').hidden = false;
+  const save = document.getElementById("save");
+  if (save) save.hidden = false;
+}
+reveal();
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let pending, typing, choosing, searching;
 
-document.addEventListener("submit", (event) => {
+document.addEventListener("submit", async (event) => {
   const form = event.target;
+  if (form.id === "save") {
+    event.preventDefault();
+    const saved = document.getElementById("saved");
+    const failed = document.getElementById("save-failed");
+    saved.hidden = failed.hidden = true;
+    try {
+      // Loaded only when used; the URL as it is now names the chart shown, after any in-place cast.
+      const { keep } = await import("/notebook.js");
+      await keep(location.href, document.getElementById("save-label").value);
+      saved.hidden = false;
+    } catch {
+      failed.hidden = false;
+    }
+    return;
+  }
   if (!form.matches('form[action$="/chart"]')) return;
   event.preventDefault();
   // The place and offset buttons carry their choice as the submitter's name and value.
@@ -55,6 +78,7 @@ async function cast(form, url) {
   const open = [".birth", "form details"].filter((selector) => main.querySelector(selector)?.open);
   main.replaceChildren(...next.childNodes);
   for (const selector of open) main.querySelector(selector)?.setAttribute("open", "");
+  reveal();
   // The header's link to the other language names this page too.
   document.querySelector("header [hreflang]").setAttribute("href", doc.querySelector("header [hreflang]").getAttribute("href"));
   history[url === location.href ? "replaceState" : "pushState"](null, "", url);

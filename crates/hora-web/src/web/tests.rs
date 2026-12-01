@@ -328,6 +328,37 @@ async fn the_notebook_says_it_needs_javascript_and_ships_its_content_hidden() {
 }
 
 #[tokio::test]
+async fn a_chart_ships_its_save_form_hidden_with_the_birth_data_as_its_label() {
+    // Issue #321: no name field joins the chart form, so a label never lands in a chart URL.
+    for (lang, button) in [
+        ("en", "Save to notebook"),
+        ("hu", "Mentés a jegyzetfüzetbe"),
+    ] {
+        let page = body(&format!("/{lang}/chart?{CHART_1}")).await;
+        assert!(
+            page.contains(r#"<form id="save" method="dialog" hidden>"#),
+            "{page}"
+        );
+        assert!(
+            page.contains(r#"<input id="save-label" autocomplete="off" value="2000-04-09 17:55, 42.5, -71.2">"#),
+            "{page}"
+        );
+        assert!(
+            page.contains(&format!("<button>{button}</button>")),
+            "{page}"
+        );
+    }
+    let page = body(&format!(
+        "/en/chart?{CHART_1}&place-id=3042929&place=Veszpr%C3%A9m"
+    ))
+    .await;
+    assert!(
+        page.contains(r#"value="2000-04-09 17:55, Veszprém""#),
+        "{page}"
+    );
+}
+
+#[tokio::test]
 async fn the_notebook_script_is_served() {
     let response = get("/notebook.js", None).await;
     assert_eq!(response.status(), StatusCode::OK);

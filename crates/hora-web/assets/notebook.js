@@ -46,6 +46,30 @@ function write(db, book) {
   });
 }
 
+/** Adds a chart to the stored notebook, read and written in one transaction so no other tab's write falls between. */
+export async function keep(link, label) {
+  const stored = chartLink(link, location.origin);
+  if (!stored) throw new Error(`not a chart link: ${link}`);
+  const db = await database();
+  try {
+    const transaction = db.transaction("notebook", "readwrite");
+    const store = transaction.objectStore("notebook");
+    const request = store.get("notebook");
+    request.onsuccess = () => {
+      const book = request.result ?? { notes: "", charts: [] };
+      book.charts.push({ link: stored, label, note: "" });
+      store.put(book, "notebook");
+    };
+    await new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    // An open connection would block a later version's upgrade in another tab.
+    db.close();
+  }
+}
+
 async function open(page) {
   document.getElementById("needs-js").remove();
   const failed = document.getElementById("notebook-failed");
