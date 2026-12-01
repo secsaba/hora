@@ -38,7 +38,7 @@ export function found(chart, query, lang) {
   return folded([chart.label, chart.note, born(chart.link)].join("\n"), lang).includes(folded(query.trim(), lang));
 }
 
-const importLimit =16 * 1024 * 1024;
+const importLimit = 16 * 1024 * 1024;
 
 /** The notebook as the `hora-notebook.json` file export downloads, which import takes back. */
 export function exportFile(book, origin) {
