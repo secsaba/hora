@@ -307,11 +307,15 @@ async function open(page) {
     const next = incoming;
     warning.hidden = true;
     edits++;
+    // An edit made during the write would be merged into the import, and the old notebook stored with it.
+    page.inert = true;
     try {
       await Promise.resolve().then(() => update(db, () => next));
     } catch (error) {
       document.getElementById(error?.name === "QuotaExceededError" ? "import-quota" : "notebook-failed").hidden = false;
       return;
+    } finally {
+      page.inert = false;
     }
     book = next;
     base = structuredClone(next);
