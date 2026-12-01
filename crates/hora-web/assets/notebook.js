@@ -265,6 +265,7 @@ async function open(page) {
     a.click();
     // Revoked at once, some browsers would cancel the download.
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    // shortcut: a page cannot see a cancelled save dialog, so this is when export was asked for; no upgrade path exists.
     const now = Date.now();
     showExported(now);
     Promise.resolve()
