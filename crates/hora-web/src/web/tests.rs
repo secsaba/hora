@@ -299,6 +299,67 @@ async fn every_page_links_to_the_knowledge_base() {
 }
 
 #[tokio::test]
+async fn every_page_links_to_the_notebook_hidden_until_the_script_reveals_it() {
+    // Without JavaScript the notebook leaves no trace (ADR 0019).
+    for (uri, link) in [
+        ("/en/", r#"<a href="/en/notebook" hidden>Notebook</a>"#),
+        ("/hu/", r#"<a href="/hu/notebook" hidden>Jegyzetfüzet</a>"#),
+        (
+            "/en/privacy",
+            r#"<a href="/en/notebook" hidden>Notebook</a>"#,
+        ),
+    ] {
+        assert!(body(uri).await.contains(link), "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn the_notebook_says_it_needs_javascript_and_ships_its_content_hidden() {
+    for (lang, heading, needs) in [
+        ("en", "Notebook", "The notebook needs JavaScript"),
+        ("hu", "Jegyzetfüzet", "A jegyzetfüzethez JavaScript kell"),
+    ] {
+        let page = body(&format!("/{lang}/notebook")).await;
+        assert!(page.contains(&format!("<h1>{heading}</h1>")), "{page}");
+        assert!(page.contains(needs), "{page}");
+        assert!(page.contains(r#"<div id="notebook" hidden>"#), "{page}");
+        assert!(page.contains(r#"src="/notebook.js""#), "{page}");
+    }
+}
+
+#[tokio::test]
+async fn the_notebook_script_is_served() {
+    let response = get("/notebook.js", None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/javascript; charset=utf-8"
+    );
+}
+
+#[test]
+fn the_notebook_script_passes_its_own_tests() {
+    // node comes from the dev shell and the package's check inputs (flake.nix).
+    let status = std::process::Command::new("node")
+        .args(["--test", "assets/notebook.test.js"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .status()
+        .expect("node, set by the dev shell");
+    assert!(status.success());
+}
+
+#[tokio::test]
+async fn the_privacy_page_says_the_notebook_stays_in_the_browser() {
+    for (lang, text) in [
+        ("en", "never sent to hora"),
+        ("hu", "soha nem jut el a horához"),
+    ] {
+        let privacy = body(&format!("/{lang}/privacy")).await;
+        assert!(privacy.contains(text), "{privacy}");
+    }
+}
+
+#[tokio::test]
 async fn the_kb_index_lists_the_learning_path_with_book_references() {
     let en = body("/en/kb/").await;
     assert!(en.contains("<h1>Knowledge base</h1>"), "{en}");

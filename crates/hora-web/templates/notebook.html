@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>{{ self.t("notebook") }}</h1>
+<p id="needs-js">{{ self.t("notebook-needs-js") }}</p>
+<div id="notebook" hidden>
+<script type="module" src="/notebook.js"></script>
+<p>{{ self.t("notebook-kept") }}</p>
+<p id="notebook-failed" class="error" role="alert" hidden>{{ self.t("notebook-failed") }}</p>
+<p><label for="notes">{{ self.t("notebook-notes") }}</label>
+<textarea id="notes" rows="8"></textarea></p>
+<h2>{{ self.t("notebook-charts") }}</h2>
+<ul id="charts"></ul>
+<template id="chart">
+<li>
+<p><a>{{ self.t("notebook-open") }}</a></p>
+<p><label>{{ self.t("notebook-label") }} <input class="label" autocomplete="off"></label></p>
+<p><label>{{ self.t("notebook-note") }} <textarea class="note" rows="2"></textarea></label></p>
+<p><button type="button">{{ self.t("notebook-delete") }}</button></p>
+</li>
+</template>
+{# No field has a name and a dialog form never navigates, so nothing here can reach hora. #}
+<form id="paste" method="dialog">
+<p><label for="link">{{ self.t("notebook-link") }}</label>
+<input id="link" autocomplete="off">
+<span id="link-refused" class="error" role="alert" hidden>{{ self.t("notebook-link-refused") }}</span></p>
+<p><button>{{ self.t("notebook-add") }}</button></p>
+</form>
+</div>
+{% endblock %}

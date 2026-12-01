@@ -800,10 +800,27 @@ privacy = Adatvédelem
 privacy-stored = A hora semmit sem tárol Önről: nincs fiók, nincs süti, és a születési adatokat sem őrzi meg, miután a chakra elkészült.
 privacy-cloudflare = Minden kérés a Cloudflare-en keresztül érkezik, amely az oldal forgalmát továbbítja, így a Cloudflare látja a kéréseket, a chakra címében szereplő születési adatokkal együtt.
 privacy-logs = Ha egy chakrát nem sikerül kiszámítani vagy megjeleníteni, a hibanapló rögzíti a címét a születési adatokkal együtt, hogy a hiba megismételhető legyen. A napló csak addig őrzi, amíg az újabb bejegyzések felül nem írják.
+privacy-notebook = A jegyzetfüzet az Ön böngészőjében marad, és soha nem jut el a horához. Egy mentett chakra megnyitva közönséges chakracím, amely ugyanúgy eljut a horához, mint bármely más.
 
 ## The disclaimer page
 disclaimer = Felelősségkizárás
 disclaimer-text = A hora tanulásra és elmélkedésre szolgál, nem orvosi, jogi, pénzügyi vagy pszichológiai tanácsadás.
+
+## The notebook (ADR 0019)
+notebook = Jegyzetfüzet
+notebook-needs-js = A jegyzetfüzethez JavaScript kell: ebben a böngészőben tárolódik, amelyet csak egy szkript ér el.
+notebook-kept = A jegyzetfüzete csak ebben a böngészőben tárolódik, és soha nem jut el a horához. Ha a böngésző törli az oldal tárhelyét, a jegyzetfüzet elvész, és nem állítható helyre.
+notebook-failed = Ez a böngésző nem engedi tárolni a jegyzetfüzetet (például privát ablakban vagy megtelt tárhellyel), így a változások nem maradnak meg.
+notebook-notes = Jegyzetek
+notebook-charts = Mentett chakrák
+notebook-label = Címke
+notebook-note = Jegyzet
+# A saved chart's link when it has no label.
+notebook-open = A chakra megnyitása
+notebook-delete = Törlés
+notebook-link = Egy hora chakra linkje
+notebook-add = Hozzáadás
+notebook-link-refused = Ez nem az oldal egy chakrájára mutató link. Egy chakraoldal címét illessze be.
 
 ## Varga chakras and amsabala (ch. 6)
 # A varga's name with its D-n, as in "Navamsa (D-9)".
