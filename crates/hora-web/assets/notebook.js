@@ -172,6 +172,7 @@ async function open(page) {
   }
 
   let rows = 0;
+  const warning = document.getElementById("import-warning");
 
   // Text goes in as text and values only, never as HTML: a note or label is untrusted.
   function show(chart) {
@@ -203,12 +204,13 @@ async function open(page) {
       const at = book.charts.indexOf(chart);
       if (at >= 0) book.charts.splice(at, 1);
       item.remove();
+      // Its count of charts to lose is stale now.
+      warning.hidden = true;
       save();
     });
     return item;
   }
 
-  const warning = document.getElementById("import-warning");
   // The warning's count of charts to lose is stale once the notebook is redrawn.
   function fill() {
     notes.value = book.notes;
@@ -238,6 +240,7 @@ async function open(page) {
     link.value = "";
     const chart = { link: stored, label: "", note: "" };
     book.charts.push(chart);
+    warning.hidden = true;
     const item = show(chart);
     list.append(item);
     item.querySelector(".label").focus();
