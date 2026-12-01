@@ -23,7 +23,22 @@ export function added(base, stored) {
   });
 }
 
-const importLimit = 16 * 1024 * 1024;
+/** A stored chart link's birth date and time, as the chart page shows them. */
+export function born(link) {
+  const query = new URLSearchParams(link.slice(link.indexOf("?") + 1));
+  return [query.get("date"), query.get("time")].filter(Boolean).join(" · ");
+}
+
+// Accents folded, so "kovacs" finds "Kovács".
+const folded = (text, lang) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase(lang);
+
+/** Whether a search finds the chart: its query is part of the label, the note or the birth date as shown. */
+export function found(chart, query, lang) {
+  // Joined by a line break, so no query spans two fields.
+  return folded([chart.label, chart.note, born(chart.link)].join("\n"), lang).includes(folded(query.trim(), lang));
+}
+
+const importLimit =16 * 1024 * 1024;
 
 /** The notebook as the `hora-notebook.json` file export downloads, which import takes back. */
 export function exportFile(book, origin) {
@@ -161,35 +176,88 @@ async function open(page) {
       .then(() => (failed.hidden = true), () => (failed.hidden = false));
   }
 
+  const lang = document.documentElement.lang;
+  const search = document.getElementById("search");
+  const sort = document.getElementById("sort");
+  const total = document.getElementById("total");
+  const count = document.getElementById("count");
+  const fold = document.getElementById("add");
+  const notesFirst = document.getElementById("notes-first");
+  const unlabelled = row.querySelector("a").textContent;
+  const title = (chart) => chart.label.trim() || unlabelled;
+  const firstLine = (text) => text.trim().split("\n", 1)[0];
+  const collator = new Intl.Collator(lang, { numeric: true });
+  const orders = {
+    name: (a, b) => collator.compare(title(a), title(b)),
+    date: (a, b) => collator.compare(born(a.link), born(b.link)),
+  };
+  const plural = new Intl.PluralRules(lang);
+
+  // The template's count messages hold {count} and {shown}; the language's plural rules pick one.
+  function counted(element, number, shown) {
+    const name = shown === undefined ? "data-" : "data-shown-";
+    const text = element.getAttribute(name + plural.select(number)) ?? element.getAttribute(`${name}other`);
+    element.textContent = text.replace("{count}", number).replace("{shown}", shown);
+  }
+
+  function counts() {
+    counted(total, book.charts.length);
+    if (search.value.trim()) counted(count, book.charts.length, list.children.length);
+    else counted(count, book.charts.length);
+  }
+
   // A chart another tab added (the chart page's Save, say) is kept, though a reload skipped it; otherwise this page wins.
   function merge(stored) {
     for (const chart of added(base, stored)) {
       book.charts.push(chart);
-      list.append(show(chart));
+      show(chart);
+      // Not draw(): a redrawn list would take the caret from the field being typed in.
+      if (found(chart, search.value, lang)) list[sort.value === "newest" ? "prepend" : "append"](rows.get(chart).item);
     }
+    counts();
     base = structuredClone(book);
     return book;
   }
 
-  let rows = 0;
+  let ids = 0;
+  // Each shown chart's row, built once, so a search or sort only moves it; the one chart being edited, if any.
+  let rows = new Map();
+  let editing = null;
   const warning = document.getElementById("import-warning");
 
   // Text goes in as text and values only, never as HTML: a note or label is untrusted.
   function show(chart) {
     const item = row.cloneNode(true);
     const a = item.querySelector("a");
-    const unlabelled = a.textContent;
     const label = item.querySelector(".label");
     const note = item.querySelector(".note");
-    const name = () => (a.textContent = chart.label.trim() || unlabelled);
-    // Every row's fields read "Label", "Note" and "Delete"; the link's text says which chart they belong to.
-    a.id = `chart-${++rows}`;
-    for (const field of [label, note, item.querySelector("button")]) field.setAttribute("aria-describedby", a.id);
+    const button = item.querySelector(".edit");
+    const [editText, doneText] = button.children;
+    const excerpt = item.querySelector(".excerpt");
+    const editor = item.querySelector(".editor");
+    const remove = item.querySelector(".delete");
+    // Every row's buttons and fields read alike; the link's text says which chart they belong to.
+    a.id = `chart-${++ids}`;
+    editor.id = `chart-${ids}-editor`;
+    button.setAttribute("aria-controls", editor.id);
+    for (const field of [button, label, note, remove]) field.setAttribute("aria-describedby", a.id);
     const stored = chartLink(chart.link, location.origin);
-    if (stored) a.href = `/${document.documentElement.lang}/${stored}`;
+    if (stored) a.href = `/${lang}/${stored}`;
+    item.querySelector(".born").textContent = born(chart.link);
     label.value = chart.label;
     note.value = chart.note;
+    const name = () => (a.textContent = title(chart));
+    const summarize = () => (excerpt.textContent = firstLine(chart.note));
     name();
+    summarize();
+    function toggle(open) {
+      editor.hidden = !open;
+      excerpt.hidden = open;
+      editText.hidden = open;
+      doneText.hidden = !open;
+      button.setAttribute("aria-expanded", open);
+    }
+    rows.set(chart, { item, toggle, label });
     label.addEventListener("input", () => {
       chart.label = label.value;
       name();
@@ -197,32 +265,71 @@ async function open(page) {
     });
     note.addEventListener("input", () => {
       chart.note = note.value;
+      summarize();
       save();
     });
-    item.querySelector("button").addEventListener("click", () => {
+    button.addEventListener("click", () => {
+      if (editing !== chart) return edit(chart);
+      edit(null);
+      // Sorted again only now, so a row never moves while its label is typed.
+      draw();
+      (button.isConnected ? button : search).focus();
+    });
+    remove.addEventListener("click", () => {
       // splice(-1) would delete the last chart, not this one.
       const at = book.charts.indexOf(chart);
       if (at >= 0) book.charts.splice(at, 1);
+      rows.delete(chart);
+      if (editing === chart) editing = null;
       item.remove();
+      counts();
       // Its count of charts to lose is stale now.
       warning.hidden = true;
+      // The row and its buttons are gone; left there, focus falls to the top of the page.
+      search.focus();
       save();
     });
     return item;
   }
 
-  // The warning's count of charts to lose is stale once the notebook is redrawn.
+  // Opens one chart's row for editing, closing any other; null closes them all.
+  function edit(chart) {
+    rows.get(editing)?.toggle(false);
+    editing = chart;
+    if (!chart) return;
+    const { toggle, label } = rows.get(chart);
+    toggle(true);
+    label.focus();
+  }
+
+  // The chart being edited stays shown, whatever the search: added by link, it matches nothing yet.
+  function draw() {
+    const shown = book.charts.filter((chart) => chart === editing || found(chart, search.value, lang));
+    if (sort.value === "newest") shown.reverse();
+    else shown.sort(orders[sort.value]);
+    list.replaceChildren(...shown.map((chart) => rows.get(chart).item));
+    counts();
+  }
+
+  // The warning's count of charts to lose is stale once the notebook is redrawn; its charts are new objects.
   function fill() {
     notes.value = book.notes;
-    list.replaceChildren(...book.charts.map(show));
+    notesFirst.textContent = firstLine(book.notes);
+    rows = new Map();
+    editing = null;
+    book.charts.forEach(show);
+    draw();
     warning.hidden = true;
   }
   fill();
 
   notes.addEventListener("input", () => {
     book.notes = notes.value;
+    notesFirst.textContent = firstLine(book.notes);
     save();
   });
+  search.addEventListener("input", draw);
+  sort.addEventListener("change", draw);
 
   paste.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -241,9 +348,12 @@ async function open(page) {
     const chart = { link: stored, label: "", note: "" };
     book.charts.push(chart);
     warning.hidden = true;
-    const item = show(chart);
-    list.append(item);
-    item.querySelector(".label").focus();
+    show(chart);
+    fold.open = false;
+    edit(chart);
+    draw();
+    // Moved by draw(), the label lost focus.
+    rows.get(chart).label.focus();
     save();
   });
 
@@ -251,6 +361,9 @@ async function open(page) {
   const results = document.getElementById("import-result").children;
   const importer = document.getElementById("import");
   let incoming;
+
+  // Never exported or not for 30 days shows as stale.
+  const staleAfter = 30 * 24 * 60 * 60 * 1000;
 
   // Kept under its own key, so it is never exported, merged or compared with the notebook.
   function showExported(time) {
@@ -260,6 +373,7 @@ async function open(page) {
     at.dateTime = when.toISOString();
     at.textContent = when.toLocaleString(document.documentElement.lang, { dateStyle: "long", timeStyle: "short" });
     exported.hidden = false;
+    exported.classList.toggle("stale", Date.now() - time > staleAfter);
     document.getElementById("never-exported").hidden = true;
   }
 

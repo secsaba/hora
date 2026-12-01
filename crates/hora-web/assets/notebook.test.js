@@ -1,7 +1,7 @@
 // Run by `cargo test` (the_notebook_script_passes_its_own_tests); not served.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { added, chartLink, exportFile, imported, keep } from "./notebook.js";
+import { added, born, chartLink, found, exportFile, imported, keep } from "./notebook.js";
 
 const site = "https://hora.example";
 
@@ -34,6 +34,25 @@ test("anything but a same-site chart link with a query is refused", () => {
     "not a link",
   ]) {
     assert.equal(chartLink(text, site), null, text);
+  }
+});
+
+test("a chart's birth date and time are read from its link, as the chart page shows them", () => {
+  assert.equal(born("chart?date=1984-05-12&time=14:30&latitude=47.1"), "1984-05-12 · 14:30");
+  assert.equal(born("chart?time=14%3A30%3A15&date=1984-05-12"), "1984-05-12 · 14:30:15");
+  assert.equal(born("chart?date=1984-05-12"), "1984-05-12");
+  assert.equal(born("chart?latitude=47.1"), "");
+  // Untrusted, but only ever shown as text.
+  assert.equal(born("chart?date=%3Cb%3E"), "<b>");
+});
+
+test("a search finds a chart by part of its label, note or birth date, whatever the case or accents", () => {
+  const chart = { link: "chart?date=1984-05-12&time=14:30", label: "Kovács Dániel", note: "Moon in Rohini.\nSister of Anna." };
+  for (const query of ["", "  ", "kovács", "KOVACS", "daniel", "rohini", "sister of", "1984-05", "05-12", " 1984 "]) {
+    assert.ok(found(chart, query, "hu"), query);
+  }
+  for (const query of ["anna kovács", "1985", "chart", "date="]) {
+    assert.ok(!found(chart, query, "hu"), query);
   }
 });
 

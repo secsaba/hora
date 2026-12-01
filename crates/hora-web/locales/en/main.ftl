@@ -823,15 +823,29 @@ notebook-charts = Saved charts
 notebook-label = Label
 notebook-note = Note
 # A saved chart's link when it has no label.
-notebook-open = Open the chart
+notebook-unlabelled = Unlabelled chart
 notebook-delete = Delete
+notebook-edit = Edit
+notebook-done = Done
+# The page puts in the numbers, and picks -one or -other by $count as the language's plural rules say.
+notebook-count-one = { $count } chart
+notebook-count-other = { $count } charts
+notebook-shown-one = { $shown } of { $count } chart
+notebook-shown-other = { $shown } of { $count } charts
+# After the count of charts, as in "12 charts, kept in this browser only."
+notebook-browser-only = kept in this browser only
+notebook-search = Find a chart by its label, note or birth date
+notebook-sort = Sort
+notebook-sort-name = By name
+notebook-sort-date = By birth date
+notebook-sort-newest = Newest first
+notebook-add-link = Add a chart by link
 notebook-link = Link to a hora chart
 notebook-add = Add
 notebook-link-refused = That is not a link to a chart on this site. Paste the address of a chart page.
 notebook-save = Save to notebook
 notebook-saved = Saved to the notebook.
 notebook-unreachable = The notebook could not be loaded from hora, so the chart is not saved. Check the connection and try again.
-notebook-file = Keep a copy
 notebook-export = Export the notebook
 # Followed by the date and time of the last export.
 notebook-exported = Last exported:
