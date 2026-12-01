@@ -193,10 +193,10 @@ async function open(page) {
   };
   const plural = new Intl.PluralRules(lang);
 
-  // The template's count messages hold {count} and {shown}; the language's plural rules pick one.
+  // #count holds the count messages, with {count} and {shown}; the language's plural rules pick one.
   function counted(element, number, shown) {
     const name = shown === undefined ? "data-" : "data-shown-";
-    const text = element.getAttribute(name + plural.select(number)) ?? element.getAttribute(`${name}other`);
+    const text = count.getAttribute(name + plural.select(number)) ?? count.getAttribute(`${name}other`);
     element.textContent = text.replace("{count}", number).replace("{shown}", shown);
   }
 

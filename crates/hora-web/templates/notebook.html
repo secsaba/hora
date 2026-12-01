@@ -5,7 +5,7 @@
 <div id="notebook" hidden>
 <script type="module" src="/notebook.js"></script>
 <div class="notebook-status">
-<p><span id="total" data-one="{{ self.counted("notebook-count-one") }}" data-other="{{ self.counted("notebook-count-other") }}"></span>, {{ self.t("notebook-browser-only") }}.
+<p><span id="total"></span>, {{ self.t("notebook-browser-only") }}.
 <span id="never-exported" class="stale">{{ self.t("notebook-never-exported") }}</span>
 <span id="exported" hidden>{{ self.t("notebook-exported") }} <time></time></span></p>
 {# Outside any form and without a name, so a chosen file never reaches hora. #}
