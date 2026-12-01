@@ -323,6 +323,8 @@ async function open(page) {
       return;
     } finally {
       page.inert = false;
+      // The warning's buttons are hidden now; left there, focus falls to the top of the page.
+      importer.focus();
     }
     book = next;
     base = structuredClone(next);
