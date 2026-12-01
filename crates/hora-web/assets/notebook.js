@@ -133,7 +133,8 @@ async function open(page) {
 
   // Another tab (the other language, say) may have changed the notebook meanwhile; redrawing an unchanged one would lose the caret.
   document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState !== "visible") return;
+    // After a failed write the shown notebook is the only copy of the latest edits.
+    if (document.visibilityState !== "visible" || !failed.hidden) return;
     try {
       const latest = await read(db);
       if (JSON.stringify(latest) === JSON.stringify(book)) return;
