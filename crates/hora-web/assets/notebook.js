@@ -209,7 +209,9 @@ async function open(page) {
   function counts() {
     counted(total.firstElementChild, book.charts.length);
     total.hidden = false;
-    if (search.value.trim()) counted(count, book.charts.length, list.children.length);
+    // Not the rows shown: the row being edited shows whether the search finds it or not.
+    const matching = book.charts.filter((chart) => found(chart, search.value, lang)).length;
+    if (search.value.trim()) counted(count, book.charts.length, matching);
     else counted(count, book.charts.length);
   }
 
