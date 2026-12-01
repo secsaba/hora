@@ -276,13 +276,14 @@ async function open(page) {
       save();
     });
     button.addEventListener("click", () => {
+      // Sorted again only as a row closes, so a row never moves while its label is typed.
       if (editing !== chart) {
         edit(chart);
+        draw();
         label.focus();
         return;
       }
       edit(null);
-      // Sorted again only now, so a row never moves while its label is typed.
       draw();
       (button.isConnected ? button : search).focus();
     });
