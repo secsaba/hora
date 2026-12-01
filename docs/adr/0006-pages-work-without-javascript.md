@@ -9,7 +9,7 @@ hora is a public, multi-user service whose priorities are correctness, security,
 ## Decision
 
 - **Baseline:** every feature works with HTML forms and links alone: casting a chart, searching for a birth place (a submit, not type-ahead), picking an offset, reading the knowledge base.
-- **Scripts:** may only enhance a page that already works without them, and are first-party files served by hora. No third-party scripts, fonts or styles, so a future CSP can stay at `'self'` and visitors' requests never reach another host.
+- **Scripts:** may only enhance a page that already works without them (one exception: a feature whose data never leaves the browser, such as the notebook, may need a script and is then hidden without one, ADR 0019), and are first-party files served by hora. No third-party scripts, fonts or styles, so a future CSP can stay at `'self'` and visitors' requests never reach another host.
 - **CSS:** newer features (`:has()`, `:user-invalid`, `color-mix()`) are used only where the page still works without them; an older browser loses the effect, not the feature.
 
 ## Considered options
