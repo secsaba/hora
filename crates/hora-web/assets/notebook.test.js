@@ -115,11 +115,17 @@ test("an exported notebook imports as it was, a note holding HTML included", asy
       { link: "chart?a=1", label: "", note: "" },
     ],
   };
-  const file = exportFile(book);
+  const file = exportFile(book, site);
   assert.equal(file.type, "application/json");
   assert.deepEqual(JSON.parse(await file.text()), { version: 1, ...book });
   assert.deepEqual(await imported(file, site), book);
-  assert.deepEqual(await imported(exportFile({ notes: "", charts: [] }), site), { notes: "", charts: [] });
+  assert.deepEqual(await imported(exportFile({ notes: "", charts: [] }, site), site), { notes: "", charts: [] });
+});
+
+test("a stored link that import would refuse is left out of the export, so the file still imports", async () => {
+  const good = { link: "chart?a=1", label: "", note: "" };
+  const file = exportFile({ notes: "", charts: [good, { link: "https://evil.example/en/chart?a=1", label: "", note: "" }] }, site);
+  assert.deepEqual(await imported(file, site), { notes: "", charts: [good] });
 });
 
 test("an import is rejected whole, with its reason, for any field or link that fails the checks", async () => {

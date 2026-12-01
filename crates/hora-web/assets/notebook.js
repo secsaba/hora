@@ -23,16 +23,18 @@ export function added(base, stored) {
   });
 }
 
-/** The notebook as the `hora-notebook.json` file export downloads. */
-export function exportFile(book) {
-  return new Blob([JSON.stringify({ version: 1, notes: book.notes, charts: book.charts }, null, 2)], {
-    type: "application/json",
-  });
+const importLimit = 16 * 1024 * 1024;
+
+/** The notebook as the `hora-notebook.json` file export downloads, which import takes back. */
+export function exportFile(book, origin) {
+  // Unindented, so a notebook imported up to the limit exports within it; a link import refuses would refuse the file.
+  const charts = book.charts.filter((chart) => chartLink(chart.link, origin));
+  return new Blob([JSON.stringify({ version: 1, notes: book.notes, charts })], { type: "application/json" });
 }
 
 /** A notebook rebuilt from an exported file, which is untrusted; rejects with the reason the page shows. */
 export async function imported(file, origin) {
-  if (file.size > 16 * 1024 * 1024) throw new Error("too-big");
+  if (file.size > importLimit) throw new Error("too-big");
   let book;
   try {
     book = JSON.parse(await file.text());
@@ -264,7 +266,7 @@ async function open(page) {
 
   function exportNow() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(exportFile(book));
+    a.href = URL.createObjectURL(exportFile(book, location.origin));
     a.download = "hora-notebook.json";
     a.click();
     // Revoked at once, some browsers would cancel the download.
