@@ -37,8 +37,17 @@ function done(request) {
 function database() {
   const request = indexedDB.open("hora", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("notebook");
-  // A tab still holding an older version open blocks the upgrade; fail rather than wait unseen.
-  return Promise.race([done(request), new Promise((_, reject) => (request.onblocked = reject))]);
+  return new Promise((resolve, reject) => {
+    let blocked = false;
+    // A tab still holding an older version open blocks the upgrade; fail rather than wait unseen.
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("the notebook's database is blocked by another tab"));
+    };
+    // Opened after all once that tab let go: nobody holds this connection, and left open it would block the next upgrade.
+    request.onsuccess = () => (blocked ? request.result.close() : resolve(request.result));
+    request.onerror = () => reject(request.error);
+  });
 }
 
 async function read(db) {
