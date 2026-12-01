@@ -32,7 +32,7 @@ export function exportFile(book) {
 
 /** A notebook rebuilt from an exported file, which is untrusted; rejects with the reason the page shows. */
 export async function imported(file, origin) {
-  if (file.size > 1024 * 1024) throw new Error("too-big");
+  if (file.size > 16 * 1024 * 1024) throw new Error("too-big");
   let book;
   try {
     book = JSON.parse(await file.text());

@@ -148,10 +148,10 @@ test("an import is rejected whole, with its reason, for any field or link that f
   for (const link of ["https://evil.example/en/chart?a=1", "/en/kb/rasi?a=1", "chart", "javascript:alert(1)"]) {
     await refused({ ...book, charts: [chart, { ...chart, link }] }, "link");
   }
-  // Over 1 MB is refused before it is read.
-  const big = new Blob(["x".repeat(1024 * 1024 + 1)]);
+  // Over 16 MB is refused before it is read.
+  const big = new Blob(["x".repeat(16 * 1024 * 1024 + 1)]);
   big.text = () => assert.fail("read");
   await assert.rejects(imported(big, site), { message: "too-big" });
-  const padded = JSON.stringify({ ...book, notes: "x".repeat(1024 * 1024 - 100) });
-  assert.equal((await imported(file(padded), site)).notes.length, 1024 * 1024 - 100);
+  const padded = JSON.stringify({ ...book, notes: "x".repeat(16 * 1024 * 1024 - 100) });
+  assert.equal((await imported(file(padded), site)).notes.length, 16 * 1024 * 1024 - 100);
 });
