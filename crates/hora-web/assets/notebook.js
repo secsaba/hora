@@ -66,6 +66,8 @@ async function open(page) {
   }
   const save = () => write(db, book).then(() => (failed.hidden = true), () => (failed.hidden = false));
 
+  let rows = 0;
+
   // Text goes in as text and values only, never as HTML: a note or label is untrusted.
   function show(chart) {
     const item = row.cloneNode(true);
@@ -74,6 +76,9 @@ async function open(page) {
     const label = item.querySelector(".label");
     const note = item.querySelector(".note");
     const name = () => (a.textContent = chart.label.trim() || unlabelled);
+    // Every row's button reads "Delete"; the link's text says which chart it deletes.
+    a.id = `chart-${++rows}`;
+    item.querySelector("button").setAttribute("aria-describedby", a.id);
     const stored = chartLink(chart.link, location.origin);
     if (stored) a.href = `/${document.documentElement.lang}/${stored}`;
     label.value = chart.label;
