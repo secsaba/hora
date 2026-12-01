@@ -64,7 +64,8 @@ async function open(page) {
     failed.hidden = false;
     return;
   }
-  const save = () => write(db, book).then(() => (failed.hidden = true), () => (failed.hidden = false));
+  // A closed connection throws at once; as a rejection it still shows the failure.
+  const save = () => Promise.resolve().then(() => write(db, book)).then(() => (failed.hidden = true), () => (failed.hidden = false));
 
   let rows = 0;
 
