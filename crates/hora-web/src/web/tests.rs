@@ -348,12 +348,18 @@ async fn a_chart_ships_its_save_form_hidden_with_the_birth_data_as_its_label() {
             "{page}"
         );
     }
+    let page = body(&format!("/en/chart?{CHART_1}&pick=3042929")).await;
+    assert!(
+        page.contains(r#"value="2000-04-09 17:55, Veszprém""#),
+        "{page}"
+    );
+    // CHART_1's typed coordinates replace Veszprém's, so the chart is not Veszprém's.
     let page = body(&format!(
         "/en/chart?{CHART_1}&place-id=3042929&place=Veszpr%C3%A9m"
     ))
     .await;
     assert!(
-        page.contains(r#"value="2000-04-09 17:55, Veszprém""#),
+        page.contains(r#"value="2000-04-09 17:55, 42.5, -71.2""#),
         "{page}"
     );
 }

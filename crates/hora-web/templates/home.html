@@ -169,7 +169,7 @@
 <p>{{ self.t("home-intro") }}</p>
 {% endif %}
 {% if fold %}<details class="birth">
-<summary><span>{{ self.value("date") }} · {{ self.value("time") }} · {% if self.value("place").is_empty() %}{{ self.value("latitude") }}, {{ self.value("longitude") }}{% else %}{{ self.value("place") }}{% endif %}</span> <span>{{ self.t("change-birth-data") }}</span></summary>
+<summary><span>{{ self.value("date") }} · {{ self.value("time") }} · {% if at_place %}{{ self.value("place") }}{% else %}{{ self.value("latitude") }}, {{ self.value("longitude") }}{% endif %}</span> <span>{{ self.t("change-birth-data") }}</span></summary>
 {% endif %}
 <form action="/{{ lang.code() }}/chart" method="get">
 {% call input("date", "field-date", "text", "required placeholder=\"2000-04-09\"") %}{% endcall %}
@@ -271,7 +271,7 @@
 {# Revealed by hora.js; nothing is named or sent, so the label stays in this browser (ADR 0019). #}
 <form id="save" method="dialog" hidden>
 <label for="save-label">{{ self.t("notebook-label") }}</label>
-<input id="save-label" autocomplete="off" value="{{ self.value("date") }} {{ self.value("time") }}, {% if self.value("place").is_empty() %}{{ self.value("latitude") }}, {{ self.value("longitude") }}{% else %}{{ self.value("place") }}{% endif %}">
+<input id="save-label" autocomplete="off" value="{{ self.value("date") }} {{ self.value("time") }}, {% if at_place %}{{ self.value("place") }}{% else %}{{ self.value("latitude") }}, {{ self.value("longitude") }}{% endif %}">
 <button>{{ self.t("notebook-save") }}</button>
 <output><span id="saved" hidden>{{ self.t("notebook-saved") }}</span><span id="save-failed" hidden>{{ self.t("notebook-failed") }}</span><span id="save-unreachable" hidden>{{ self.t("notebook-unreachable") }}</span></output>
 </form>
