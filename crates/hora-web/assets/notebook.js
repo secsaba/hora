@@ -27,7 +27,8 @@ function done(request) {
 function database() {
   const request = indexedDB.open("hora", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("notebook");
-  return done(request);
+  // A tab still holding an older version open blocks the upgrade; fail rather than wait unseen.
+  return Promise.race([done(request), new Promise((_, reject) => (request.onblocked = reject))]);
 }
 
 async function read(db) {
@@ -66,6 +67,11 @@ async function open(page) {
     // Shown only now: text typed before the stored notebook is read would be overwritten unsaved.
     page.hidden = false;
   }
+  // A newer version opened in another tab waits for this connection; closed, its writes fail visibly.
+  db.onversionchange = () => {
+    db.close();
+    failed.hidden = false;
+  };
   let edits = 0;
   function save() {
     edits++;
