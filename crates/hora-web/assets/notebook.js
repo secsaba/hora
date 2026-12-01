@@ -251,7 +251,12 @@ async function open(page) {
     exported.hidden = false;
     document.getElementById("never-exported").hidden = true;
   }
-  showExported(await done(db.transaction("notebook").objectStore("notebook").get("exported")).catch(() => null));
+  // A connection closed by another tab's upgrade throws at once; the rest of the page must still be wired.
+  showExported(
+    await Promise.resolve()
+      .then(() => done(db.transaction("notebook").objectStore("notebook").get("exported")))
+      .catch(() => null),
+  );
 
   function exportNow() {
     const a = document.createElement("a");
