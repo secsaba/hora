@@ -91,9 +91,9 @@ async function open(page) {
     const label = item.querySelector(".label");
     const note = item.querySelector(".note");
     const name = () => (a.textContent = chart.label.trim() || unlabelled);
-    // Every row's button reads "Delete"; the link's text says which chart it deletes.
+    // Every row's fields read "Label", "Note" and "Delete"; the link's text says which chart they belong to.
     a.id = `chart-${++rows}`;
-    item.querySelector("button").setAttribute("aria-describedby", a.id);
+    for (const field of [label, note, item.querySelector("button")]) field.setAttribute("aria-describedby", a.id);
     const stored = chartLink(chart.link, location.origin);
     if (stored) a.href = `/${document.documentElement.lang}/${stored}`;
     label.value = chart.label;
