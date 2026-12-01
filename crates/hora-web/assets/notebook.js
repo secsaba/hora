@@ -129,10 +129,13 @@ async function open(page) {
     refused.hidden = Boolean(stored);
     if (!stored) {
       link.setAttribute("aria-invalid", "true");
+      // Described by the refusal only while it shows, or a screen reader reads it on every visit.
+      link.setAttribute("aria-describedby", refused.id);
       link.focus();
       return;
     }
     link.removeAttribute("aria-invalid");
+    link.removeAttribute("aria-describedby");
     link.value = "";
     const chart = { link: stored, label: "", note: "" };
     book.charts.push(chart);

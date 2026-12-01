@@ -21,7 +21,7 @@
 {# No field has a name and a dialog form never navigates, so nothing here can reach hora. #}
 <form id="paste" method="dialog">
 <p><label for="link">{{ self.t("notebook-link") }}</label>
-<input id="link" autocomplete="off" aria-describedby="link-refused">
+<input id="link" autocomplete="off">
 <span id="link-refused" class="error" role="alert" hidden>{{ self.t("notebook-link-refused") }}</span></p>
 <p><button>{{ self.t("notebook-add") }}</button></p>
 </form>
