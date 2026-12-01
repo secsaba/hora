@@ -343,7 +343,9 @@ async fn the_arudha_tables_show_chart_3s_arudha_padas() {
     for id in ["bhava-arudha-1", "arudha-graha-rahu"] {
         assert!(page.contains(&format!(r#"<tr data-body="{id}">"#)), "{id}");
         assert!(
-            page.contains(&format!("[data-body={id}] {{ --lit: 1; }}")),
+            page.contains(&format!(
+                "[data-body={id}] {{ --lit: 1; --ringed: var(--ring); }}"
+            )),
             "{id}"
         );
     }

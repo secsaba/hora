@@ -278,12 +278,15 @@
 <div class="results">
 <style>
 {%- for row in view.grahas.iter().chain(view.special_lagnas.iter()) %}
-main:has([data-body={{ row.name }}]:is(:hover, :focus-within)) [data-body={{ row.name }}] { --lit: 1; }
+main:has([data-body={{ row.name }}]:is(:hover, :focus-within)) [data-body={{ row.name }}] { --lit: 1; --ringed: var(--ring); }
 {%- endfor %}
 {%- for row in view.bhava_arudhas.iter().chain(view.graha_arudhas.iter()) %}
-main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.id }}] { --lit: 1; }
+main:has([data-body={{ row.id }}]:is(:hover, :focus-within)) [data-body={{ row.id }}] { --lit: 1; --ringed: var(--ring); }
 {%- endfor %}
 </style>
+<svg class="ring-defs" aria-hidden="true" focusable="false"><filter id="ring" x="-20%" y="-50%" width="140%" height="200%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.5" result="grown"/><feFlood style="flood-color: var(--mark)"/><feComposite in2="grown" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>
 <div class="spread">
 <div>
 <h2><a href="/{{ lang.code() }}/kb/chart">{{ self.t("chart") }}</a></h2>
